@@ -36,6 +36,7 @@
 #include <string>
 #include <vector>
 #include "CornerDialog.h"
+#include "HostLook.h"
 
 #pragma comment(lib, "advapi32.lib")
 
@@ -367,7 +368,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR cmdLine, int)
     {
         std::wstring path = exe;
         const size_t windows = path.rfind(L"\\Contents\\Windows\\");
-        if (windows != std::wstring::npos) state.supportFiles = path.substr(0, windows);
+        if (windows != std::wstring::npos) hostlook::UseSupportFiles(path.substr(0, windows));
     }
     const wchar_t* exitAt = cmdLine ? wcsstr(cmdLine, L"/exit") : nullptr;
     if (exitAt != nullptr)

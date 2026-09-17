@@ -84,22 +84,22 @@ function Save-WindowCapture([string] $exe, [string] $arguments, [string] $png) {
 # --- the About window ------------------------------------------------------
 $work = New-Work
 foreach ($f in 'plugin\Source\FDPAbout.cpp', 'plugin\Source\FDPAbout.h', 'plugin\Source\FDPID.h', 'plugin\Source\DialogPlacement.h',
-               'plugin\Resources\Win\Resource.h', 'plugin\Resources\Win\FreeDistortPlusAbout.rc',
+               'plugin\Source\HostLook.h', 'plugin\Source\HostLook.cpp', 'plugin\Resources\Win\Resource.h', 'plugin\Resources\Win\FreeDistortPlusAbout.rc',
                'tools\AboutHarness\main.cpp', 'tools\AboutHarness\harness.rc', 'tools\AboutHarness\harness.manifest') {
     [IO.File]::Copy((Join-Path $repo $f), (Join-Path $work (Split-Path -Leaf $f)))
 }
-Invoke-Compiler $work @('/nologo', '/fo', 'harness.res', 'harness.rc') @('/nologo', '/EHsc', '/W4', '/std:c++17', '/DUNICODE', '/D_UNICODE', '/DWIN_ENV', 'main.cpp', 'FDPAbout.cpp', 'harness.res', '/Fe:AboutHarness.exe', '/link', '/SUBSYSTEM:WINDOWS', 'user32.lib', 'gdi32.lib', 'comctl32.lib', 'shell32.lib')
+Invoke-Compiler $work @('/nologo', '/fo', 'harness.res', 'harness.rc') @('/nologo', '/EHsc', '/W4', '/std:c++17', '/DUNICODE', '/D_UNICODE', '/DWIN_ENV', 'main.cpp', 'FDPAbout.cpp', 'HostLook.cpp', 'harness.res', '/Fe:AboutHarness.exe', '/link', '/SUBSYSTEM:WINDOWS', 'user32.lib', 'gdi32.lib', 'comctl32.lib', 'shell32.lib')
 Save-WindowCapture (Join-Path $work 'AboutHarness.exe') '/dark /exit4000' (Join-Path $evidence 'about-dark.png')
 [IO.Directory]::Delete($work, $true)
 
 # --- the corners dialog ------------------------------------------------------
 $work = New-Work
-foreach ($f in 'plugin\Source\CornerDialog.cpp', 'plugin\Source\CornerDialog.h', 'plugin\Source\QuadMath.h', 'plugin\Source\DialogPlacement.h',
+foreach ($f in 'plugin\Source\CornerDialog.cpp', 'plugin\Source\CornerDialog.h', 'plugin\Source\QuadMath.h', 'plugin\Source\DialogPlacement.h', 'plugin\Source\HostLook.h', 'plugin\Source\HostLook.cpp',
                'tools\CornerHarness\main.cpp', 'tools\AboutHarness\harness.manifest') {
     [IO.File]::Copy((Join-Path $repo $f), (Join-Path $work (Split-Path -Leaf $f)))
 }
 [IO.File]::WriteAllText((Join-Path $work 'harness.rc'), "1 24 `"harness.manifest`"`r`n", (New-Object Text.ASCIIEncoding))
-Invoke-Compiler $work @('/nologo', '/fo', 'harness.res', 'harness.rc') @('/nologo', '/EHsc', '/W4', '/WX', '/std:c++17', '/DUNICODE', '/D_UNICODE', '/DWIN_ENV', 'main.cpp', 'CornerDialog.cpp', 'harness.res', '/Fe:CornerHarness.exe', '/link', '/SUBSYSTEM:WINDOWS', 'user32.lib', 'gdi32.lib', 'comctl32.lib')
+Invoke-Compiler $work @('/nologo', '/fo', 'harness.res', 'harness.rc') @('/nologo', '/EHsc', '/W4', '/WX', '/std:c++17', '/DUNICODE', '/D_UNICODE', '/DWIN_ENV', 'main.cpp', 'CornerDialog.cpp', 'HostLook.cpp', 'harness.res', '/Fe:CornerHarness.exe', '/link', '/SUBSYSTEM:WINDOWS', 'user32.lib', 'gdi32.lib', 'comctl32.lib')
 Save-WindowCapture (Join-Path $work 'CornerHarness.exe') '/dark /exit4000' (Join-Path $evidence 'corner-dialog-dark.png')
 Save-WindowCapture (Join-Path $work 'CornerHarness.exe') '/dark /linked /exit4000' (Join-Path $evidence 'corner-dialog-linked-dark.png')
 [IO.Directory]::Delete($work, $true)

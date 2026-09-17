@@ -90,11 +90,6 @@ struct CornerDialogState
     /** False only for a test, so the window does not take the foreground
         from whoever is using the machine. */
     bool activate = true;
-    /** The Support Files folder of the Illustrator install whose icons and
-        typeface the dialog uses, for when it does not run inside Illustrator,
-        as in the test harness. Empty in the plugin, which finds them from the
-        running Illustrator. */
-    std::wstring supportFiles;
 };
 
 /** Runs the dialog. True when it was closed with OK. */

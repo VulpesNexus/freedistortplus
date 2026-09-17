@@ -101,6 +101,7 @@
     <ClCompile Include="Source\FDPAbout.cpp" />
     <ClCompile Include="Source\FDPTheme.cpp" />
     <ClCompile Include="Source\CornerDialog.cpp" />
+    <ClCompile Include="Source\HostLook.cpp" />
     <ClCompile Include="$(AISDKApi)\illustrator\IAIUnicodeString.cpp" />
     <ClCompile Include="$(AISDKCommon)\source\Main.cpp" />
     <ClCompile Include="$(AISDKCommon)\source\Plugin.cpp" />

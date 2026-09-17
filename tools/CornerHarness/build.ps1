@@ -19,7 +19,7 @@ $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $toolchain = Get-VcToolchain
 $work = Join-Path ([IO.Path]::GetTempPath()) ('fdp-corners-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 $null = New-Item -ItemType Directory -Force -Path $work
-foreach ($f in 'plugin\Source\CornerDialog.cpp', 'plugin\Source\CornerDialog.h', 'plugin\Source\QuadMath.h', 'plugin\Source\DialogPlacement.h') {
+foreach ($f in 'plugin\Source\CornerDialog.cpp', 'plugin\Source\CornerDialog.h', 'plugin\Source\QuadMath.h', 'plugin\Source\DialogPlacement.h', 'plugin\Source\HostLook.h', 'plugin\Source\HostLook.cpp') {
     [IO.File]::Copy((Join-Path $repo $f), (Join-Path $work (Split-Path -Leaf $f)))
 }
 [IO.File]::Copy((Join-Path $PSScriptRoot 'main.cpp'), (Join-Path $work 'main.cpp'))
@@ -32,7 +32,7 @@ $rc = Get-ChildItem (Split-Path -Parent $toolchain.Include.Split(';')[1].Replace
 Push-Location $work
 try {
     & $rc.FullName /nologo /fo harness.res harness.rc | Out-Null
-    $out = & $toolchain.Cl /nologo /EHsc /W4 /WX /std:c++17 /DUNICODE /D_UNICODE /DWIN_ENV main.cpp CornerDialog.cpp harness.res /Fe:CornerHarness.exe /link /SUBSYSTEM:WINDOWS user32.lib gdi32.lib comctl32.lib 2>&1
+    $out = & $toolchain.Cl /nologo /EHsc /W4 /WX /std:c++17 /DUNICODE /D_UNICODE /DWIN_ENV main.cpp CornerDialog.cpp HostLook.cpp harness.res /Fe:CornerHarness.exe /link /SUBSYSTEM:WINDOWS user32.lib gdi32.lib comctl32.lib 2>&1
     if ($LASTEXITCODE -ne 0) { $out | ForEach-Object { Hide-Personal ([string] $_) }; throw 'The corners harness did not compile.' }
 }
 finally { Pop-Location }

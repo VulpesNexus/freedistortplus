@@ -24,6 +24,7 @@
 #ifdef WIN_ENV
 #include "FDPAbout.h"
 #include "FDPTheme.h"
+#include "HostLook.h"
 #endif
 
 #include <clocale>
@@ -170,6 +171,9 @@ ASErr FDPPlugin::ShutdownPlugin(SPInterfaceMessage* message)
 {
     fEditor.Shutdown();
     ShutdownCornerDialog();
+#ifdef WIN_ENV
+    hostlook::ReleaseFont();
+#endif
     message->d.globals = nullptr;
     return Plugin::ShutdownPlugin(message);
 }
