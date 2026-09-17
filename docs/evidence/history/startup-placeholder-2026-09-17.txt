@@ -1,0 +1,19 @@
+FreeDistort+ after 0.1.0 -- Adobe's placeholder answer in the first seconds of a session, 0.1.0 against this build, 2026-09-17
+
+Why. probe-poc, the first probe in a fresh Illustrator, once got geometric bounds where Adobe's edit path normally
+answers: Adobe gave its 100 pt box [0 100 100 0] twice, before and after a redraw.
+
+Loop. Each round, in the probe document: FDP.clear(); FDP.pentagon(); FDP.selectOnly(); then fd append and fd bounds 0
+as separate calls. Thirty rounds per session, each session a fresh Illustrator with one build installed, arms
+interleaved.
+
+  build              rounds answered with geometric bounds    UndoChanges did not restore the style    faults
+  0.1.0  (D379278F)  1 of 30: round 7                         1, the same round                        none
+  this   (AE923A84)  3 of 30: rounds 7, 8, 9                  3, the same rounds                       none
+  0.1.0  (D379278F)  3 of 30: rounds 7, 8, 9                  3, the same rounds                       none
+  this   (AE923A84)  3 of 30: rounds 9, 10, 11                3, the same rounds                       none
+
+Reading. A burst of questions a few seconds into a session gets the placeholder, as often with 0.1.0 as with this
+build, so it is Illustrator's timing. Every placeholder answer came with an UndoChanges that did not restore the
+style, and every other answer with one that did. On an object that already has a Free Distort the editor asks
+again at the next mouse-down; probe-poc records such a first answer and asks again after ten seconds.

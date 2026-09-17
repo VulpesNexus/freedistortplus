@@ -59,7 +59,7 @@ foreach ($kind in $fixtures.Keys) {
     $before = Invoke-Fdp 'app.redraw(); FDP.bounds("fx");'
 
     $append = Send-AiMessage 'fd append'
-    $listed = (Send-AiMessage 'fd list').Trim()
+    $listed = ((Send-AiMessage 'fd list') -split "`r?`n")[0].Trim()
     Row $kind 'the effect can be added' 'listed as a post-effect' $listed $(if ($listed -eq "object`t0") { 'PASS' } else { 'FAIL' })
     if ($listed -ne "object`t0") { continue }
 

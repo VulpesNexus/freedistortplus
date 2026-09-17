@@ -45,6 +45,13 @@ function Field([string] $text, [string] $name) {
 }
 function Dst { ((Send-AiMessage 'fd read' '0') -replace '^.*dst ', '').Trim() }
 function Past { [int] (Field (Send-AiMessage 'undo count') 'past') }
+# A quad as the bridge prints it, "(h,v h,v h,v h,v)", against eight numbers.
+function QuadNear([string] $text, [double[]] $want, [double] $tolerance = 1e-6) {
+    $n = @([regex]::Matches($text, '-?[0-9]+(\.[0-9]+)?(e-?[0-9]+)?') | ForEach-Object { [double]::Parse($_.Value, $inv) })
+    if ($n.Count -ne 8) { return $false }
+    for ($i = 0; $i -lt 8; $i++) { if ([math]::Abs($n[$i] - $want[$i]) -gt $tolerance) { return $false } }
+    return $true
+}
 
 Add-Type @"
 using System;
@@ -93,7 +100,8 @@ public static class Win {
 "@
 
 $WM_SETTEXT = 0x000C; $WM_COMMAND = 0x0111; $WM_KEYDOWN = 0x0100; $WM_KEYUP = 0x0101
-$EN_KILLFOCUS = 0x0200; $IDOK = 1; $IDCANCEL = 2; $kEdit = 2000; $kOffset = 2102
+$EN_KILLFOCUS = 0x0200; $IDOK = 1; $IDCANCEL = 2; $kEdit = 2000; $kOffset = 2102; $kUndo = 2104; $kLink = 2105
+$WM_SYSKEYDOWN = 0x0104; $VK_MENU = 0x12
 $illustrator = [uint32] (Get-Process Illustrator | Select-Object -First 1).Id
 
 function Dialog([int] $timeoutMs = 15000) {
@@ -113,6 +121,10 @@ function SetField($dlg, [int] $k, [string] $text) {
 }
 function FieldText($dlg, [int] $k) { [Win]::ControlText([Win]::GetDlgItem($dlg, $kEdit + $k)) }
 function Press($dlg, [int] $id) { [Win]::PostMessageW($dlg, $WM_COMMAND, (MakeWParam $id 0), [IntPtr]::Zero) | Out-Null }
+# A click as the button itself reports it, with its own window in lParam: the
+# dialog tells a pressed Undo from other ways of reaching the command that way.
+function Click($dlg, [int] $id) { [Win]::PostMessageW($dlg, $WM_COMMAND, (MakeWParam $id 0), [Win]::GetDlgItem($dlg, $id)) | Out-Null }
+function ButtonText($dlg, [int] $id) { [Win]::ControlText([Win]::GetDlgItem($dlg, $id)) }
 
 # One dialog session: the job opens it; $work runs against the window.
 function Session([int] $corner, [scriptblock] $work) {
@@ -145,6 +157,29 @@ foreach ($pair in @(@('12.5', 12.5), @('12,5', 12.5), @('1 in', 72), @('3 mm', 8
 $r = Send-AiMessage 'units parse' 'abc'
 Check 'units' "a field typed 'abc' is not a number" 'not accepted' ("accepted {0}" -f (Field $r 'accepted')) ((Field $r 'accepted') -eq 'no')
 Record 'units' 'how Illustrator formats 12.3456789 pt for a field' (Field (Send-AiMessage 'units format' '12.3456789') 'formatted')
+
+# A bare number is taken in the document's own unit, as Illustrator's fields
+# take it; the probe document above is in points, this one in millimeters.
+Invoke-Fdp 'FDP.useMillimeters(true);' | Out-Null
+foreach ($pair in @(@('10', 28.3464566929134), @('2,5', 7.08661417322835), @('1 in', 72), @('12 pt', 12), @('10+5', 42.5196850393701))) {
+    $r = Send-AiMessage 'units parse' $pair[0]
+    $points = Field $r 'points'
+    $ok = (Field $r 'accepted') -eq 'yes' -and [math]::Abs([double]::Parse($points, $inv) - $pair[1]) -lt 1e-9
+    Check 'units' ("in a document measured in millimeters, a field typed '{0}' is taken as {1} pt" -f $pair[0], $pair[1]) ("{0} pt" -f $pair[1]) ("accepted {0}, {1} pt, shown as {2}" -f (Field $r 'accepted'), $points, (Field $r 'evaluated')) $ok
+}
+$shown = Field (Send-AiMessage 'units format' '28.3464566929134') 'formatted'
+Check 'units' '...and a length is shown in millimeters' '10 mm' $shown ($shown -eq '10 mm')
+Invoke-Fdp "FDP.clear(); FDP.pentagon('pent'); FDP.selectOnly('pent');" | Out-Null
+Send-AiMessage 'fd append' | Out-Null
+Send-AiMessage 'editor open' | Out-Null
+Send-AiMessage 'undo clear' | Out-Null
+$s = Session 1 { param($dlg) SetField $dlg 0 '10'; Start-Sleep -Milliseconds 300
+    $edit = [Win]::GetDlgItem($dlg, $kEdit + 2)
+    [Win]::PostMessageW($edit, $WM_KEYDOWN, [IntPtr] 0x26, [IntPtr]::Zero) | Out-Null; Start-Sleep -Milliseconds 300
+    $shown = FieldText $dlg 2; Press $dlg $IDOK; $shown }
+$want = @(28.3464566929134, 330, (340 + 2.83464566929134), 330, 90, 100, 340, 100)
+Check 'units' "...so in the corners dialog '10' puts the top-left corner 10 mm from the ruler origin, and the up arrow steps 1 mm" '(28.346,330 342.835,330 90,100 340,100)' ("{0}; field showed {1}" -f (Dst), $s.Observed) (QuadNear (Dst) $want)
+Invoke-Fdp 'FDP.useMillimeters(false);' | Out-Null
 
 Invoke-Fdp "FDP.clear(); FDP.pentagon('pent'); FDP.selectOnly('pent');" | Out-Null
 $ruler = Send-AiMessage 'coords' '90,330'
@@ -201,6 +236,31 @@ $s = Session 2 { param($dlg) $edit = [Win]::GetDlgItem($dlg, $kEdit + 4)
     [Win]::SendMessageW($edit, $WM_SETTEXT, [IntPtr]::Zero, '1 in') | Out-Null
     [Win]::PostMessageW($edit, $WM_KEYDOWN, [IntPtr] 0x0D, [IntPtr]::Zero) | Out-Null; Start-Sleep -Milliseconds 500 }
 Check 'dialog' 'Enter in a field typed 1 in takes it and closes: the bottom-left X is 72 pt on the ruler' '(90,330 400.123456789,330 72,100 340,100)' ("{0}; {1}" -f (Dst), $s.Said) ((Dst) -eq '(90,330 400.123456789,330 72,100 340,100)')
+
+# Undo, and Reset with Alt held.
+Fresh
+$s = Session 1 { param($dlg) SetField $dlg 2 '380 pt'; Start-Sleep -Milliseconds 300; $label = ButtonText $dlg $kUndo; Click $dlg $kUndo; Start-Sleep -Milliseconds 300; Press $dlg $IDOK; $label }
+Check 'dialog' 'Undo puts every corner where it is with no distortion, as one undo step' '(90,330 340,330 90,100 340,100); button Undo; past 1' ("{0}; button {1}; past {2}" -f (Dst), $s.Observed, (Past)) ((Dst) -eq '(90,330 340,330 90,100 340,100)' -and $s.Observed -eq 'Undo' -and (Past) -eq 1)
+
+Fresh
+$before = Dst; $pastBefore = Past
+$s = Session 1 { param($dlg) SetField $dlg 2 '380 pt'; Start-Sleep -Milliseconds 300
+    [Win]::PostMessageW($dlg, $WM_SYSKEYDOWN, [IntPtr] $VK_MENU, [IntPtr] 0x20000001) | Out-Null; Start-Sleep -Milliseconds 300
+    $labels = '{0}/{1}' -f (ButtonText $dlg $kUndo), (ButtonText $dlg $IDCANCEL)
+    Click $dlg $kUndo; Start-Sleep -Milliseconds 300
+    [Win]::PostMessageW($dlg, $WM_KEYUP, [IntPtr] $VK_MENU, [IntPtr] 0xC0000001) | Out-Null; Start-Sleep -Milliseconds 300
+    $labels += '/' + (ButtonText $dlg $kUndo)
+    Press $dlg $IDOK; $labels }
+Check 'dialog' 'with Alt held, Undo reads Reset and Cancel still reads Cancel; Reset puts back the corners the dialog opened with' ("{0}; Reset/Cancel/Undo; OK with nothing changed" -f $before) ("{0}; {1}; {2}" -f (Dst), $s.Observed, $s.Said) ((Dst) -eq $before -and $s.Observed -eq 'Reset/Cancel/Undo' -and $s.Said -match 'nothing changed' -and (Past) -eq $pastBefore)
+
+# The link: a change to one corner mirrors onto the other corner of its edge.
+Fresh
+$s = Session 0 { param($dlg) Press $dlg $kOffset; Start-Sleep -Milliseconds 200; Press $dlg $kLink; Start-Sleep -Milliseconds 200; SetField $dlg 0 '10 pt'; Start-Sleep -Milliseconds 300; Press $dlg $IDOK }
+Check 'dialog' 'linked, a top-left X offset of 10 pt gives the top-right corner the mirror image, 10 pt in from its undistorted place, whatever offset it had, as one undo step' '(100,330 330,330 90,100 340,100); past 1' ("{0}; past {1}" -f (Dst), (Past)) ((Dst) -eq '(100,330 330,330 90,100 340,100)' -and (Past) -eq 1)
+Fresh
+$s = Session 3 { param($dlg) SetField $dlg 7 '-20 pt'; Start-Sleep -Milliseconds 300; $linked = FieldText $dlg 3; Press $dlg $kLink; Press $dlg 2101; Start-Sleep -Milliseconds 200; Press $dlg $IDOK; $linked }
+Check 'dialog' '...the link is remembered for the next dialog: a bottom-right Y offset of -20 pt gives the top-right corner a Y offset of 20 pt' '(90,330 400.123456789,310 90,100 340,120)' ("{0}; top-right Y showed {1}" -f (Dst), $s.Observed) ((Dst) -eq '(90,330 400.123456789,310 90,100 340,120)')
+Invoke-AiScript 'app.redraw(); "r";' | Out-Null
 
 # ---- arrow keys ----------------------------------------------------------------------
 

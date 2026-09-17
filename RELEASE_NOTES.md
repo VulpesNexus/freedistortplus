@@ -1,5 +1,14 @@
 # Release notes
 
+## Unreleased
+
+- **Every place Illustrator accepts a *Free Distort*.** The editor finds and edits one inside a fill or a stroke, and one above every fill and stroke, as well as one on the whole object. With several, it edits the one selected in the *Appearance* panel, and follows a click on another one's row while the tool is active. Before, an object whose *Free Distort* sat inside its fill showed no handles, and a double-click on the tool did nothing, without saying why.
+- **Objects with no *Free Distort* yet.** The handles appear on the input bounds Adobe's effect would use, and the first drag, dialog *OK*, or arrow key adds the effect in that same undo step. Opening the editor, from the tool or the menu command, no longer adds anything by itself.
+- **Says why** when there is nothing it can edit, such as several objects or an embedded image: a double-click on the tool, the menu command, and a click on the canvas each show an alert. A click on the canvas says it once for each selection.
+- **Numbers in the document's units.** A number typed without a unit in the *Free Distort Corners* dialog is now in the document's ruler units, and the up and down arrows step one of them. Before, it was always points, even when the field beside it showed millimeters.
+- **Undo and Reset.** The dialog's *Undistort* button is now *Undo*, and holding *Alt* turns *Undo*, rather than *Cancel*, into *Reset*.
+- **Link edges.** With the link on, the other corner of the same edge takes the mirror image of each X or Y offset typed, so that edge narrows or widens and stays centered. The dialog remembers it.
+
 ## 0.1.0
 
 The first release: an on-canvas editor for Adobe Illustrator's own *Free Distort* effect, for Illustrator 2026 on Windows.

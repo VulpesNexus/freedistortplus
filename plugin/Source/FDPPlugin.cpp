@@ -181,25 +181,19 @@ ASErr FDPPlugin::UnloadPlugin(SPInterfaceMessage* message)
     return Plugin::UnloadPlugin(message);
 }
 
-std::string FDPPlugin::OpenEditor()
+std::string FDPPlugin::OpenEditor(bool explain)
 {
-    std::string why;
-    AIArtHandle art = SingleTarget(&why);
-    if (art == nullptr) return why;
-
-    std::vector<ai::int32> indices;
-    fd::FindAll(art, &indices);
-    std::string said;
-    if (indices.empty())
-    {
-        ai::int32 index = -1;
-        const ASErr err = fd::AppendIdentity(art, &index);
-        if (err) return "Could not add Free Distort (" + std::to_string(err) + ").\n";
-        sAIUndo->SetUndoTextUS(ai::UnicodeString("Undo Free Distort"), ai::UnicodeString("Redo Free Distort"));
-        said = "Added Free Distort as post-effect " + std::to_string(index) + ".\n";
-    }
+    // Nothing is added here. An object with no Free Distort gets handles on
+    // its input bounds, and the first edit adds the effect in its own undo
+    // step, the way Adobe's dialog adds it only on OK: opening the editor and
+    // leaving again changes nothing.
+    fEditor.ClearExplanation();
     const ASErr err = fEditor.Activate();
-    return said + "Editor " + (err ? "could not be selected (" + std::to_string(err) + ")" : "selected") + ".\n";
+    std::string why;
+    const bool canEdit = fEditor.CanEdit(&why);
+    if (!err && !canEdit && explain) fEditor.Explain(why);
+    return std::string("Editor ") + (err ? "could not be selected (" + std::to_string(err) + ")" : "selected") + ".\n" +
+           (canEdit ? "" : "Nothing to edit: " + why + ".\n");
 }
 
 #ifdef WIN_ENV
@@ -231,7 +225,7 @@ ASErr FDPPlugin::GoMenuItem(AIMenuMessage* message)
 {
     if (message->menuItem == fEditorMenu)
     {
-        OpenEditor();
+        OpenEditor(true);
     }
     else if (message->menuItem == fAboutMenu)
     {
@@ -354,33 +348,43 @@ ASErr FDPPlugin::HandleScriptMessage(const char* selector, AIScriptMessage* mess
     }
     else if (sel == "fd list")
     {
+        // One line per object: "object", then each Free Distort's location.
         for (AIArtHandle art : introspect::SelectedTopLevelArt())
         {
-            std::vector<ai::int32> indices;
-            fd::FindAll(art, &indices);
+            std::vector<fd::Location> found;
+            ai::int32 focus = -1;
+            fd::FindAll(art, &found, &focus);
             out << "object";
-            for (ai::int32 i : indices) out << "\t" << i;
+            for (const fd::Location& at : found) out << "\t" << fd::LocationText(at);
             out << "\n";
+            if (focus >= 0) out << "focus\t" << fd::LocationText(found[static_cast<size_t>(focus)]) << "\n";
         }
     }
     else if (sel == "fd read")
     {
         AIArtHandle art = SingleTarget(&why);
         fd::State state;
+        fd::Location at;
         if (art == nullptr) out << why;
-        else if (const ASErr err = fd::Read(art, std::atoi(in.c_str()), &state)) out << "Read failed (" << err << ")\n";
+        else if (!fd::ParseLocation(in, &at)) out << "Expected a location: n, pre:n, or paint:field:n\n";
+        else if (const ASErr err = fd::Read(art, at, &state)) out << "Read failed (" << err << ")\n";
         else out << fd::Describe(state) << "\n";
     }
     else if (sel == "fd bounds")
     {
+        // A location, or "none" to ask about the Free Distort the editor
+        // would add to an object that has none.
         AIArtHandle art = SingleTarget(&why);
+        fd::Location at;
+        const bool none = in == "none";
         if (art == nullptr) out << why;
+        else if (!none && !fd::ParseLocation(in, &at)) out << "Expected a location or none\n";
         else
         {
             fdmath::Rect bounds, geometry;
             fd::BoundsSource how = fd::BoundsSource::kGeometric;
             std::string report;
-            const ASErr err = fd::MeasureInputBounds(art, std::atoi(in.c_str()), &bounds, &how, &report);
+            const ASErr err = fd::MeasureInputBounds(art, none ? nullptr : &at, &bounds, &how, &report);
             fd::GeometricBounds(art, &geometry);
             out << "result\t" << err << "\n"
                 << "input bounds\t" << fd::Describe(bounds) << "\n"
@@ -391,40 +395,41 @@ ASErr FDPPlugin::HandleScriptMessage(const char* selector, AIScriptMessage* mess
     }
     else if (sel == "fd write")
     {
-        // index|left,top,right,bottom|d0h,d0v,d1h,d1v,d2h,d2v,d3h,d3v
+        // location|left,top,right,bottom|d0h,d0v,d1h,d1v,d2h,d2v,d3h,d3v
         const std::vector<std::string> f = Split(in, '|', 3);
         AIArtHandle art = SingleTarget(&why);
         const std::vector<double> s = f.size() > 1 ? Numbers(f[1]) : std::vector<double>();
         const std::vector<double> d = f.size() > 2 ? Numbers(f[2]) : std::vector<double>();
+        fd::Location at;
         if (art == nullptr) out << why;
-        else if (s.size() != 4 || d.size() != 8) out << "Expected index|l,t,r,b|8 destination numbers\n";
+        else if (f.empty() || !fd::ParseLocation(f[0], &at) || s.size() != 4 || d.size() != 8) out << "Expected location|l,t,r,b|8 destination numbers\n";
         else
         {
             fdmath::Quad q;
             for (int i = 0; i < 4; ++i) q.c[i] = fdmath::Make(d[i * 2], d[i * 2 + 1]);
             std::string report;
-            const ASErr err = fd::Write(art, std::atoi(f[0].c_str()), fdmath::MakeRect(s[0], s[1], s[2], s[3]), q, &report);
+            const ASErr err = fd::Write(art, at, fdmath::MakeRect(s[0], s[1], s[2], s[3]), q, &report);
             out << report << "result\t" << err << "\n";
         }
     }
     else if (sel == "fd corner")
     {
-        // index|corner|h,v -- in effective (on-canvas) coordinates
+        // location|corner|h,v -- in effective (on-canvas) coordinates
         const std::vector<std::string> f = Split(in, '|', 3);
         AIArtHandle art = SingleTarget(&why);
         const std::vector<double> p = f.size() > 2 ? Numbers(f[2]) : std::vector<double>();
+        fd::Location at;
         if (art == nullptr) out << why;
-        else if (p.size() != 2) out << "Expected index|corner|h,v\n";
+        else if (f.empty() || !fd::ParseLocation(f[0], &at) || p.size() != 2) out << "Expected location|corner|h,v\n";
         else
         {
-            const ai::int32 index = std::atoi(f[0].c_str());
             const int corner = std::atoi(f[1].c_str());
             fd::State state;
             fdmath::Rect bounds;
             fd::BoundsSource how = fd::BoundsSource::kGeometric;
             std::string report;
-            ASErr err = fd::Read(art, index, &state);
-            if (!err) err = fd::MeasureInputBounds(art, index, &bounds, &how, &report);
+            ASErr err = fd::Read(art, at, &state);
+            if (!err) err = fd::MeasureInputBounds(art, &at, &bounds, &how, &report);
             if (!err && (corner < 0 || corner > 3)) err = kBadParameterErr;
             if (!err)
             {
@@ -432,17 +437,52 @@ ASErr FDPPlugin::HandleScriptMessage(const char* selector, AIScriptMessage* mess
                     ? fdmath::EffectiveQuad(state.source, state.destination, bounds)
                     : fdmath::RectQuad(bounds);
                 quad.c[corner] = fdmath::Make(p[0], p[1]);
-                err = fd::Write(art, index, bounds, quad, &report);
+                err = fd::Write(art, at, bounds, quad, &report);
             }
             out << report << "result\t" << err << "\n";
         }
     }
     else if (sel == "fd append")
     {
+        // Empty: a post-effect, as Effect > Distort & Transform adds it.
+        // "paint:<field>": the last effect of that fill or stroke.
         AIArtHandle art = SingleTarget(&why);
-        ai::int32 index = -1;
+        fd::Location at;
         if (art == nullptr) out << why;
-        else out << "result\t" << fd::AppendIdentity(art, &index) << "\nindex\t" << index << "\n";
+        else if (in.rfind("paint:", 0) == 0 || in == "pre")
+        {
+            const ASErr err = in == "pre" ? fd::AppendIdentityAsPreEffect(art, &at)
+                                          : fd::AppendIdentityToPaintField(art, std::atoi(in.substr(6).c_str()), &at);
+            out << "result\t" << err << "\nlocation\t" << (err ? std::string() : fd::LocationText(at)) << "\n";
+        }
+        else
+        {
+            const ASErr err = fd::AppendIdentity(art, &at);
+            out << "result\t" << err << "\nindex\t" << (err ? -1 : at.index) << "\n";
+        }
+    }
+    else if (sel == "fd whole")
+    {
+        // Whether a drag's outline can be read off the styled art.
+        AIArtHandle art = SingleTarget(&why);
+        fd::Location at;
+        std::string reason;
+        if (art == nullptr) out << why;
+        else if (!fd::ParseLocation(in, &at)) out << "Expected a location\n";
+        else out << "whole\t" << (fd::OutputIsWholeResult(art, at, &reason) ? "yes" : "no") << "\nwhy\t" << reason << "\n";
+    }
+    else if (sel == "appearance focus")
+    {
+        // "paint:<field>" puts the Appearance panel's focus on that fill or
+        // stroke, as clicking its row does, so that Adobe's own Effect menu
+        // applies inside it; "none" takes the focus away.
+        AIArtHandle art = SingleTarget(&why);
+        if (art == nullptr) out << why;
+        else out << introspect::SetAppearanceFocus(art, in);
+    }
+    else if (sel == "interaction")
+    {
+        out << "allowed\t" << (sASUserInteraction ? static_cast<int>(sASUserInteraction->GetInteractionAllowed()) : 99) << "\n";
     }
     else if (sel == "tools")
     {
@@ -471,7 +511,14 @@ ASErr FDPPlugin::HandleScriptMessage(const char* selector, AIScriptMessage* mess
         out << "result\t" << err << "\nbounds\t" << fd::Describe(fdmath::MakeRect(bounds.left, bounds.top, bounds.right, bounds.bottom))
             << "\nzoom\t" << zoom << "\ntop-left in view\t" << viewTopLeft.h << "," << viewTopLeft.v << "\n";
     }
-    else if (sel == "editor open") out << OpenEditor();
+    else if (sel == "editor open") out << OpenEditor(false);
+    else if (sel == "editor command") out << OpenEditor(true);
+    else if (sel == "editor double-click")
+    {
+        // What Illustrator's double-click on the tool icon runs.
+        fEditor.EditTool();
+        out << fEditor.Status();
+    }
     else if (sel == "editor status") out << fEditor.Status();
     else if (sel == "editor refresh") out << fEditor.Refresh(in == "measure");
     else if (sel == "editor handles") out << fEditor.HandlesInView();

@@ -43,17 +43,57 @@ namespace fd
         ai::uint32 entryCount = 0;
     };
 
-    /** Post-effect indices of every Adobe Free Distort in the art's
-        appearance, in stack order. */
-    ASErr FindAll(AIArtHandle art, std::vector<ai::int32>* postIndices);
+    /** Where one Free Distort sits in an appearance. Illustrator accepts the
+        effect in three places, and the Appearance panel shows all three: on
+        the whole object below every fill and stroke (a post-effect, what
+        Effect > Distort & Transform adds by default), inside one fill or
+        stroke (with that row targeted), and on the whole object above every
+        fill and stroke (a pre-effect, dragged there). */
+    struct Location
+    {
+        enum class Kind { kPost, kPre, kPaint };
+        Kind kind = Kind::kPost;
+        /** kPaint: the fill or stroke, by its position among the style's
+            paint fields. */
+        ai::int32 paintField = -1;
+        /** The position among post-effects, pre-effects, or that fill's or
+            stroke's own effects. */
+        ai::int32 index = -1;
+        /** kPaint: a fill rather than a stroke. Only for describing it. */
+        bool fill = false;
 
-    /** Reads the Free Distort at `postIndex`. Fails with kBadParameterErr if
-        the post-effect there is not Adobe Free Distort. */
-    ASErr Read(AIArtHandle art, ai::int32 postIndex, State* state);
+        bool Same(const Location& other) const
+        {
+            return kind == other.kind && index == other.index &&
+                   (kind != Kind::kPaint || paintField == other.paintField);
+        }
+    };
+
+    inline Location PostEffect(ai::int32 index)
+    {
+        Location at;
+        at.index = index;
+        return at;
+    }
+
+    /** The test bridge's spelling: "2" for post-effect 2, "pre:0" for
+        pre-effect 0, "paint:1:0" for effect 0 of paint field 1. */
+    std::string LocationText(const Location& at);
+    bool ParseLocation(const std::string& text, Location* at);
+
+    /** Every Adobe Free Distort in the art's appearance: pre-effects, then
+        each fill's and stroke's own, then post-effects. `focus`, when given,
+        receives the position in that list of the one the Appearance panel
+        has in focus, or -1. */
+    ASErr FindAll(AIArtHandle art, std::vector<Location>* found, ai::int32* focus = nullptr);
+
+    /** Reads the Free Distort at `at`. Fails with kBadParameterErr if the
+        effect there is not Adobe Free Distort. */
+    ASErr Read(AIArtHandle art, const Location& at, State* state);
 
     /** Writes a source rectangle and destination quad. `report`, when given,
         receives a line describing what was done. */
-    ASErr Write(AIArtHandle art, ai::int32 postIndex, const fdmath::Rect& source,
+    ASErr Write(AIArtHandle art, const Location& at, const fdmath::Rect& source,
                 const fdmath::Quad& destination, std::string* report = nullptr);
 
     /** How MeasureInputBounds arrived at its answer. */
@@ -80,20 +120,42 @@ namespace fd
 
         The same commit's destination is the quad Adobe draws into, whatever
         shape the stored source had. When Adobe answered and wrote one, it is
-        left in `drawnQuad` and `haveDrawnQuad` is set. */
-    ASErr MeasureInputBounds(AIArtHandle art, ai::int32 postIndex, fdmath::Rect* bounds,
+        left in `drawnQuad` and `haveDrawnQuad` is set.
+
+        With `at` null the art has no Free Distort yet, and the question is
+        about the one the editor would add: an identity is appended for the
+        question and taken away again with everything else. */
+    ASErr MeasureInputBounds(AIArtHandle art, const Location* at, fdmath::Rect* bounds,
                              BoundsSource* how, std::string* report = nullptr,
                              fdmath::Quad* drawnQuad = nullptr, bool* haveDrawnQuad = nullptr);
 
-    /** Appends an identity Free Distort (destination equal to source) to the
-        art's appearance, the same entry Effect > Distort & Transform > Free
-        Distort would add on an untouched OK. Returns its post-effect index. */
-    ASErr AppendIdentity(AIArtHandle art, ai::int32* postIndex);
+    /** Appends an empty Free Distort, which draws the art unchanged, to the
+        art's appearance as its last post-effect: where Effect > Distort &
+        Transform > Free Distort puts it when no fill or stroke is targeted.
+        Returns where it went. */
+    ASErr AppendIdentity(AIArtHandle art, Location* at);
+
+    /** The same, as the last effect of one fill or stroke. For the test bridge,
+        which needs such an effect without Illustrator's Appearance panel. */
+    ASErr AppendIdentityToPaintField(AIArtHandle art, ai::int32 paintField, Location* at);
+
+    /** The same, as the last pre-effect, above every fill and stroke. */
+    ASErr AppendIdentityAsPreEffect(AIArtHandle art, Location* at);
+
+    /** Whether the styled result of this Free Distort is the whole of the
+        art's styled result: nothing after it in its list, no post-effect
+        after it, and for one inside a fill or stroke, no other fill or stroke
+        that paints anything. Only then can a drag's outline be read off the
+        styled art. `why` says which condition failed. */
+    bool OutputIsWholeResult(AIArtHandle art, const Location& at, std::string* why);
 
     /** Geometric bounds of an art object: the Bezier outline, without strokes
         or the glyph extents of area text. */
     ASErr GeometricBounds(AIArtHandle art, fdmath::Rect* bounds);
 
+    /** As the Appearance panel would place it: "post-effect 0", "fill 1,
+        effect 0", "pre-effect 0". */
+    std::string Describe(const Location& at);
     std::string Describe(const State& state);
     std::string Describe(const fdmath::Rect& rect);
     std::string Describe(const fdmath::Quad& quad);

@@ -20,23 +20,52 @@ var FDP = (function () {
     var NL = String.fromCharCode(10);
 
     api.DOC_NAME = 'fdp-probe.ai';
+    api.MM_DOC_NAME = 'fdp-probe-mm.ai';
 
-    /** The probes' own document: opened if it is already open, created and
-        saved under the temp folder otherwise. */
-    api.doc = function () {
+    /** A probe document by name: activated if it is already open, created
+        and saved under the temp folder otherwise. Its ruler units are set when
+        it is made, because a new document otherwise takes them from whatever
+        the machine's preferences say, and a field's bare number is read in
+        them. Documents are never closed by the fixtures: closing one and
+        activating another from a script is where Illustrator 30.7 crashes. */
+    function openOrMake(name, units) {
         for (var i = 0; i < app.documents.length; i++) {
-            if (app.documents[i].name === api.DOC_NAME) {
-                app.activeDocument = app.documents[i];
+            if (app.documents[i].name === name) {
+                if (app.activeDocument !== app.documents[i]) { app.activeDocument = app.documents[i]; }
                 app.coordinateSystem = CoordinateSystem.DOCUMENTCOORDINATESYSTEM;
                 return app.documents[i];
             }
         }
-        var d = app.documents.add(DocumentColorSpace.RGB, 800, 600);
+        var preset = new DocumentPreset();
+        preset.units = units;
+        preset.width = 800;
+        preset.height = 600;
+        preset.colorMode = DocumentColorSpace.RGB;
+        var d = app.documents.addDocument('', preset);
         var folder = new Folder(Folder.temp.fsName + '/fdp-probes');
         if (!folder.exists) { folder.create(); }
-        d.saveAs(new File(folder.fsName + '/' + api.DOC_NAME));
+        d.saveAs(new File(folder.fsName + '/' + name));
         app.coordinateSystem = CoordinateSystem.DOCUMENTCOORDINATESYSTEM;
         return d;
+    }
+
+    /** Which of the two the fixtures below work in: the probes' own
+        document, in points, unless a probe asked for the one in millimeters,
+        which is for what a typed number means when a document is not measured
+        in points. */
+    api.inMillimeters = false;
+
+    api.doc = function () {
+        return api.inMillimeters ? openOrMake(api.MM_DOC_NAME, RulerUnits.Millimeters)
+                                 : openOrMake(api.DOC_NAME, RulerUnits.Points);
+    };
+
+    /** Switches the fixtures to one document or the other, and makes it
+        active. A bridge call about the selection belongs in the next
+        DoJavaScript call, not this one. */
+    api.useMillimeters = function (on) {
+        api.inMillimeters = !!on;
+        return api.doc().name;
     };
 
     api.clear = function () {
@@ -258,6 +287,40 @@ var FDP = (function () {
     };
 
     // ---- measurement ------------------------------------------------------
+
+    /** Every anchor of the named object's appearance, expanded, tagged by
+        what paints each path: RF for a fill, RS for a stroke, RFS for both.
+        With a Free Distort inside one fill or stroke, this is how the probes
+        tell which paint it moved. The expanded copy is removed again. */
+    api.resultByPaint = function (name) {
+        var d = api.doc();
+        var o = api.named(name);
+        var rows = [];
+        var copy = o.duplicate();
+        d.selection = null;
+        copy.selected = true;
+        app.redraw();
+        app.executeMenuCommand('expandStyle');
+        app.redraw();
+        var expanded = d.selection[0];
+        function paths(item) {
+            if (item.typename === 'PathItem') {
+                var tag = 'R' + (item.filled ? 'F' : '') + (item.stroked ? 'S' : '');
+                for (var i = 0; i < item.pathPoints.length; i++) {
+                    var pp = item.pathPoints[i];
+                    rows.push([tag, i, api.f(pp.anchor[0]), api.f(pp.anchor[1])].join(TAB));
+                }
+                return;
+            }
+            if (item.typename === 'CompoundPathItem') { for (var m = 0; m < item.pathItems.length; m++) { paths(item.pathItems[m]); } return; }
+            if (item.pageItems) { for (var k = 0; k < item.pageItems.length; k++) { paths(item.pageItems[k]); } }
+        }
+        paths(expanded);
+        expanded.remove();
+        d.selection = null;
+        o.selected = true;
+        return rows.join(NL);
+    };
 
     api.f = function (n) { return String(Math.round(n * 1e9) / 1e9); };
 

@@ -1,15 +1,15 @@
-FreeDistort+ -- persistence and cost, 2026-09-14 22:04
+FreeDistort+ -- persistence and cost, 2026-09-17 16:39
 edited: src (90,330 340,330 90,100 340,100) dst (90,330 400,345 70,85 340,100); drawn 90,330,340,100;80.8,335.4,381.739130435,85.6
 [PASS] copy and paste carry the edited Free Distort, all sixteen numbers: src (90,330 340,330 90,100 340,100) dst (90,330 400,345 70,85 340,100)
-[MEASURED] where the pasted copy draws, against the original: original 90,330,340,100;80.8,335.4,381.739130435,85.6; pasted -68.451383399,514.742424242,181.548616601,284.742424242;-77.651383399,520.142424242,223.287747036,270.342424242
-[PASS] SVG export writes the distorted drawing: 649 bytes
+[MEASURED] where the pasted copy draws, against the original: original 90,330,340,100;80.8,335.4,381.739130435,85.6; pasted 258.821343874,419.287878788,508.821343874,189.287878788;249.621343874,424.687878788,550.560474308,174.887878788
+[PASS] SVG export writes the distorted drawing: 650 bytes
 [PASS] the SVG names no part of this plugin: none
 [MEASURED] where the command was placed: Live Vector &Distort && Transform
-[PASS] the command, invoked by its command string, adds Free Distort and selects the editor: yes, valid
+[PASS] the command, invoked by its command string, selects the editor on the object, which gets its Free Distort with the first edit: yes, valid, none yet
 [PASS] Adobe's own Free Distort item still applies, and Apply Last Effect repeats it, with this command in the same submenu: 0, 1, 2
-[MEASURED] 200 drag steps on pentagon: 0.44 ms per dictionary write (all 200 steps in one call, round trip included); redrawing the result 68 ms
-[MEASURED] 200 drag steps on grid: 1.19 ms per dictionary write (all 200 steps in one call, round trip included); redrawing the result 90 ms
-[MEASURED] 200 drag steps on areaText: 1.85 ms per dictionary write (all 200 steps in one call, round trip included); redrawing the result 103 ms
+[MEASURED] 200 drag steps on pentagon: 0.18 ms per dictionary write (all 200 steps in one call, round trip included); redrawing the result 41 ms
+[MEASURED] 200 drag steps on grid: 0.15 ms per dictionary write (all 200 steps in one call, round trip included); redrawing the result 57 ms
+[MEASURED] 200 drag steps on areaText: 1.35 ms per dictionary write (all 200 steps in one call, round trip included); redrawing the result 75 ms
 pdf: fdp-persistence.pdf|found
 [PASS] a PDF saved with Illustrator editing capabilities reopens with the same Free Distort: src (90,330 340,330 90,100 340,100) dst (90,330 400,345 70,85 340,100)
 [PASS] the PDF names no part of this plugin: none

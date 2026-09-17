@@ -159,8 +159,13 @@ namespace
             AIParserPaintField pf = nullptr;
             if (sAIArtStyleParser->GetNthPaintField(parser, i, &pf) || pf == nullptr) continue;
             const ai::int32 fx = sAIArtStyleParser->CountEffectsOfPaintField(pf);
+            AIBoolean visible = true;
+            sAIArtStyleParser->GetPaintFieldVisible(pf, &visible);
+            AILiveEffectHandle paintEffect = nullptr;
+            sAIArtStyleParser->GetPaintLiveEffectInfo(pf, &paintEffect, nullptr);
             out << "    [" << i << "] " << (sAIArtStyleParser->IsFill(pf) ? "fill" : "stroke")
-                << ", nested effects: " << fx << "\n";
+                << ", nested effects: " << fx << ", color position: " << sAIArtStyleParser->GetColorPosn(pf)
+                << (visible ? "" : ", hidden") << (paintEffect ? ", painted by an effect" : "") << "\n";
             for (ai::int32 j = 0; j < fx; ++j)
             {
                 AIParserLiveEffect pe = nullptr;
@@ -312,6 +317,55 @@ std::string DumpSelectionAppearance()
         }
         DumpArtStyle(out, style);
     }
+    return out.str();
+}
+
+std::string SetAppearanceFocus(AIArtHandle art, const std::string& spec)
+{
+    std::ostringstream out;
+    AIArtStyleHandle style = nullptr;
+    if (sAIArtStyle->GetArtStyle(art, &style) || style == nullptr) return "no art style\n";
+    AIStyleParser parser = nullptr;
+    if (sAIArtStyleParser->NewParser(&parser) || parser == nullptr) return "cannot create parser\n";
+    ASErr err = sAIArtStyleParser->ParseStyle(parser, style);
+    if (!err)
+    {
+        if (spec.rfind("paint:", 0) == 0)
+        {
+            AIParserPaintField field = nullptr;
+            err = sAIArtStyleParser->GetNthPaintField(parser, std::atoi(spec.substr(6).c_str()), &field);
+            if (!err) err = sAIArtStyleParser->SetFocus(style, parser, field);
+            out << "focus fill or stroke\t" << spec << "\n";
+        }
+        else if (spec.rfind("effect:", 0) == 0)
+        {
+            // effect:post:<n> or effect:paint:<field>:<n>
+            const std::string rest = spec.substr(7);
+            AIParserLiveEffect effect = nullptr;
+            if (rest.rfind("post:", 0) == 0)
+                err = sAIArtStyleParser->GetNthPostEffect(parser, std::atoi(rest.substr(5).c_str()), &effect);
+            else if (rest.rfind("paint:", 0) == 0)
+            {
+                const std::string fe = rest.substr(6);
+                const size_t colon = fe.find(':');
+                AIParserPaintField field = nullptr;
+                err = colon == std::string::npos ? kBadParameterErr
+                    : sAIArtStyleParser->GetNthPaintField(parser, std::atoi(fe.substr(0, colon).c_str()), &field);
+                if (!err) err = sAIArtStyleParser->GetNthEffectOfPaintField(field, std::atoi(fe.substr(colon + 1).c_str()), &effect);
+            }
+            else err = kBadParameterErr;
+            if (!err) err = sAIArtStyleParser->SetFocusEffect(style, parser, effect);
+            out << "focus effect\t" << rest << "\n";
+        }
+        else if (spec == "none")
+        {
+            err = sAIArtStyleParser->SetFocusEffect(style, parser, nullptr);
+            out << "focus effect\tnone\n";
+        }
+        else err = kBadParameterErr;
+    }
+    sAIArtStyleParser->DisposeParser(parser);
+    out << "result\t" << err << "\n";
     return out.str();
 }
 

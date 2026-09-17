@@ -24,6 +24,12 @@
 //  few decimals it displays, so opening the dialog and pressing OK changes
 //  nothing. The host does every conversion and every write; this file only
 //  runs the window.
+//
+//  Undo puts every corner where it is with no distortion; with Alt held it
+//  reads Reset and puts the fields back to what they were when the dialog
+//  opened. With Link edges on, the other corner of the same edge takes the
+//  mirror image of a corner's offset from its undistorted place, so the edge
+//  narrows or widens about its middle and stays centered.
 
 #ifndef __CORNERDIALOG_H__
 #define __CORNERDIALOG_H__
@@ -78,6 +84,9 @@ struct CornerDialogState
     /** Offsets rather than positions; kept by the caller between sessions. */
     bool offsets = false;
     bool preview = true;
+    /** The other corner of the same edge takes the mirror image of each X or
+        Y offset typed; kept by the caller between sessions. */
+    bool linked = false;
     /** False only for a test, so the window does not take the foreground
         from whoever is using the machine. */
     bool activate = true;

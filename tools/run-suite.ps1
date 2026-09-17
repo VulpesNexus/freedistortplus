@@ -34,11 +34,12 @@ $probes = @(
     @{ Name = 'probe-semantics.ps1'; Args = @{} },
     @{ Name = 'probe-editor.ps1'; Args = @{} },
     @{ Name = 'probe-preview.ps1'; Args = @{} },
-    @{ Name = 'probe-support.ps1'; Args = @{} },
+    @{ Name = 'probe-support.ps1'; Args = @{}; Rasterizes = $true },
     @{ Name = 'probe-persistence.ps1'; Args = @{} },
     @{ Name = 'probe-source-quads.ps1'; Args = @{} },
     @{ Name = 'probe-source-follow.ps1'; Args = @{} },
     @{ Name = 'probe-numeric.ps1'; Args = @{} },
+    @{ Name = 'probe-appearance.ps1'; Args = @{}; Rasterizes = $true },
     @{ Name = 'probe-snap.ps1'; Args = @{} },
     @{ Name = 'probe-lifecycle.ps1'; Args = @{} },
     @{ Name = 'probe-churn.ps1'; Args = @{} },
@@ -77,6 +78,12 @@ foreach ($p in $probes) {
         $named = $p.Args
         & (Join-Path $PSScriptRoot $p.Name) @named *> $null
         Write-Output ("done {0} in {1:n0} s" -f $p.Name, ((Get-Date) - $t0).TotalSeconds)
+        # Rasterizing an object by script and deleting it again, a few times in
+        # one session, crashes Illustrator 30.7.0 with no plugin loaded at all
+        # (docs/evidence/history/raster-churn-2026-09-17.txt). Twice the crash
+        # landed on the first call of the probe after one that rasterizes, so
+        # that probe gets a fresh session.
+        if ($p.Rasterizes) { Restart-Ai | Out-Null }
     }
     catch {
         Write-Output ("THREW {0}: {1}" -f $p.Name, (Hide-Personal ([string] $_)))

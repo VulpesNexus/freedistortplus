@@ -71,8 +71,22 @@ public:
 
     /** A double-click on the tool's icon in the Tools panel: numeric entry for
         the target's corners, the way Illustrator's transform tools open their
-        dialogs. */
+        dialogs. When there is nothing it can edit, it says why. */
     ASErr EditTool();
+
+    /** Tells the person why the editor cannot work on the selection, in an
+        alert when Illustrator may show one, and keeps the text for the test
+        bridge. `why` is one of the Target::why phrases. */
+    void Explain(const std::string& why);
+    void ClearExplanation() { fLastExplanation.clear(); }
+
+    /** The alert text for a Target::why phrase. */
+    static std::string ExplanationFor(const std::string& why);
+
+    /** Whether the editor has something to edit right now; `why` receives
+        the reason when not. Looks at what the editor already holds and asks
+        the host nothing. */
+    bool CanEdit(std::string* why) const;
 
     /** Opens the corners dialog on the target, with the focus on `corner`'s
         first field, and commits what it returns as one undo step. With
@@ -143,7 +157,11 @@ private:
         bool valid = false;
         std::string why;                    // when not valid
         AIArtHandle art = nullptr;
-        ai::int32 postIndex = -1;
+        fd::Location at;                    // which Free Distort, when not pending
+        /** The art has no Free Distort yet. The handles sit on the input
+            bounds, and the first edit adds one, in that edit's undo step:
+            nothing is added by only looking. */
+        bool pending = false;
         ai::int32 instanceCount = 0;
         bool chosenByFocus = false;
         fd::State stored;
@@ -163,6 +181,13 @@ private:
     };
 
     bool Retarget(bool measure);
+    /** Writes `quad` into the target's Free Distort -- appending one first
+        when the target is pending -- and says in `at` where it went. The
+        caller undoes it as it undoes any write; keeping it is KeepWrite. */
+    ASErr WriteTarget(const fdmath::Quad& quad, std::string* report, fd::Location* at);
+    /** A write at `at` is being kept: a pending target now has its Free
+        Distort. */
+    void KeepWrite(const fd::Location& at);
     bool BeginDrag(int corner);
     void StepDrag(fdmath::Pt pointer, Mode mode);
     void EndDrag(bool commit);
@@ -252,11 +277,16 @@ private:
     fdmath::Pt Snap(fdmath::Pt pointer, const AIEvent* event);
     void SetSnapTargets();
     int fNudges = 0;
+    /** The last explanation given, and the selection it was about: a click
+        on the canvas explains once per selection, not once per click. */
+    std::string fLastExplanation;
+    bool fExplainedThisSelection = false;
     SPPluginRef fPlugin = nullptr;
     void InstallKeyHook();
     void RemoveKeyHook();
     friend class EditorDialogHost;
     bool fDragWrote = false;
+    fd::Location fDragWrittenAt;
     fdmath::Quad fDragStart;
     AIArtStyleHandle fDragStartStyle = nullptr;
     std::string fLastWrite;

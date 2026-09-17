@@ -37,6 +37,11 @@ namespace introspect
         parameter dictionary dumped recursively. */
     std::string DumpSelectionAppearance();
 
+    /** Moves the Appearance panel's focus, as clicking a row does:
+        "paint:<field>" for a fill or stroke, "effect:post:<n>" or
+        "effect:paint:<field>:<n>" for an effect, "none" for no focus effect. */
+    std::string SetAppearanceFocus(AIArtHandle art, const std::string& spec);
+
     /** Anchor points and handles of every selected path, plus bounds. */
     std::string DumpSelectionGeometry();
 

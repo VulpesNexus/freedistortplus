@@ -8,6 +8,13 @@ numeric	units	a field typed '-15.5 pt' is taken as -15,5 pt	-15,5 pt	accepted ye
 numeric	units	a field typed '12.3456789' is taken as 12,3456789 pt	12,3456789 pt	accepted yes, 12.3456789 pt, shown as 12,3456789 pt	PASS
 numeric	units	a field typed 'abc' is not a number	not accepted	accepted no	PASS
 numeric	units	how Illustrator formats 12.3456789 pt for a field		12,3457 pt	MEASURED
+numeric	units	in a document measured in millimeters, a field typed '10' is taken as 28,3464566929134 pt	28,3464566929134 pt	accepted yes, 28.3464566929 pt, shown as 10 mm	PASS
+numeric	units	in a document measured in millimeters, a field typed '2,5' is taken as 7,08661417322835 pt	7,08661417322835 pt	accepted yes, 7.08661417323 pt, shown as 2,5 mm	PASS
+numeric	units	in a document measured in millimeters, a field typed '1 in' is taken as 72 pt	72 pt	accepted yes, 72 pt, shown as 25,4 mm	PASS
+numeric	units	in a document measured in millimeters, a field typed '12 pt' is taken as 12 pt	12 pt	accepted yes, 12 pt, shown as 4,233333333333 mm	PASS
+numeric	units	in a document measured in millimeters, a field typed '10+5' is taken as 42,5196850393701 pt	42,5196850393701 pt	accepted yes, 42.5196850394 pt, shown as 15 mm	PASS
+numeric	units	...and a length is shown in millimeters	10 mm	10 mm	PASS
+numeric	units	...so in the corners dialog '10' puts the top-left corner 10 mm from the ruler origin, and the up arrow steps 1 mm	(28.346,330 342.835,330 90,100 340,100)	(28.3464566929,330 342.834645669,330 90,100 340,100); field showed 120,9444 mm	PASS
 numeric	ruler	the dialog's positions are the ruler's, as Illustrator's artboard coordinates give them	90,270	90,270	PASS
 numeric	ruler	the ruler conversion round-trips exactly	90,330	90,330	PASS
 numeric	ruler	AIHardSoftSuite::ConvertCoordinates back from the ruler, with convertForDisplay, for contrast		90,-870	MEASURED
@@ -22,6 +29,10 @@ numeric	dialog	Cancel after typing and previewing puts the dictionary back exact
 numeric	dialog	...and leaves no undo step	past 0	past 0	PASS
 numeric	dialog	the up arrow in a field steps it by one ruler unit, twice	(90,330 402.123456789,330 90,100 340,100)	(90,330 402.123456789,330 90,100 340,100); field showed 402,1234 pt	PASS
 numeric	dialog	Enter in a field typed 1 in takes it and closes: the bottom-left X is 72 pt on the ruler	(90,330 400.123456789,330 72,100 340,100)	(90,330 400.123456789,330 72,100 340,100); committed (90,330 400.123456789,330 72,100 340,100)	PASS
+numeric	dialog	Undo puts every corner where it is with no distortion, as one undo step	(90,330 340,330 90,100 340,100); button Undo; past 1	(90,330 340,330 90,100 340,100); button Undo; past 1	PASS
+numeric	dialog	with Alt held, Undo reads Reset and Cancel still reads Cancel; Reset puts back the corners the dialog opened with	(90,330 400.123456789,330 90,100 340,100); Reset/Cancel/Undo; OK with nothing changed	(90,330 400.123456789,330 90,100 340,100); Reset/Cancel/Undo; OK with nothing changed	PASS
+numeric	dialog	linked, a top-left X offset of 10 pt gives the top-right corner the mirror image, 10 pt in from its undistorted place, whatever offset it had, as one undo step	(100,330 330,330 90,100 340,100); past 1	(100,330 330,330 90,100 340,100); past 1	PASS
+numeric	dialog	...the link is remembered for the next dialog: a bottom-right Y offset of -20 pt gives the top-right corner a Y offset of 20 pt	(90,330 400.123456789,310 90,100 340,120)	(90,330 400.123456789,310 90,100 340,120); top-right Y showed 20 pt	PASS
 numeric	keys	with a corner selected, Right then Up move that corner by the keyboard increment each	(90,330 400.123456789,330 90,100 340.0028,100.0028)	(90,330 400.123456789,330 90,100 340.0028,100.0028); increment 0.0028; 2, last: moved corner 3 by 0,0.0028	PASS
 numeric	keys	...one undo step per key	past 2	past 2	PASS
 numeric	keys	...and the art itself is not nudged	90,330,340,100;...	90,330,340,100;90,330,381.825865592,100.000112	PASS

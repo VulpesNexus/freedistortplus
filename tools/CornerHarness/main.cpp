@@ -22,6 +22,7 @@
  *
  *   CornerHarness.exe               show it
  *   CornerHarness.exe /dark         in Illustrator's darkest colors
+ *   CornerHarness.exe /linked       with the edges linked
  *   CornerHarness.exe /exit3000     close after three seconds, for a capture
  *   CornerHarness.exe /test:<file>  run the scripted checks, write one line
  *                                   per check to <file>, and exit 1 on a
@@ -88,11 +89,16 @@ CornerDialogState StartState()
 // ---- scripted checks --------------------------------------------------------
 
 struct Step { int kind; int id; std::wstring text; };   // kinds below
-enum { kSetText, kCommitField, kClick, kKeyUp, kKeyDown, kEnterIn };
+// kAltDown and kAltUp post the key to the dialog's queue, where its own
+// message loop sees it; kYield lets that loop run before the next step;
+// kReadText records a control's text for a check after the dialog closes.
+enum { kSetText, kCommitField, kClick, kKeyUp, kKeyDown, kEnterIn, kAltDown, kAltUp, kYield, kReadText };
 
 struct Script
 {
     std::vector<Step> steps;
+    size_t next = 0;
+    std::vector<std::wstring> read;
     HWND dialog = nullptr;
 };
 
@@ -117,8 +123,9 @@ void CALLBACK RunScript(HWND, UINT, UINT_PTR timer, DWORD)
     KillTimer(nullptr, timer);
     HWND dlg = FindDialog();
     if (dlg == nullptr) return;
-    for (const Step& s : gScript.steps)
+    while (gScript.next < gScript.steps.size())
     {
+        const Step& s = gScript.steps[gScript.next++];
         HWND control = GetDlgItem(dlg, s.id);
         switch (s.kind)
         {
@@ -128,6 +135,18 @@ void CALLBACK RunScript(HWND, UINT, UINT_PTR timer, DWORD)
             case kKeyUp: SendMessageW(control, WM_KEYDOWN, VK_UP, 0); break;
             case kKeyDown: SendMessageW(control, WM_KEYDOWN, VK_DOWN, 0); break;
             case kEnterIn: PostMessageW(control, WM_KEYDOWN, VK_RETURN, 0); break;
+            case kAltDown: PostMessageW(dlg, WM_SYSKEYDOWN, VK_MENU, 0x20000001); break;
+            case kAltUp: PostMessageW(dlg, WM_KEYUP, VK_MENU, 0xC0000001); break;
+            case kReadText:
+            {
+                wchar_t text[64] = { 0 };
+                GetWindowTextW(control, text, 64);
+                gScript.read.push_back(text);
+                break;
+            }
+            case kYield:
+                SetTimer(nullptr, 0, 100, RunScript);
+                return;
         }
     }
 }
@@ -135,14 +154,24 @@ void CALLBACK RunScript(HWND, UINT, UINT_PTR timer, DWORD)
 bool Run(FakeHost& host, CornerDialogState& state, const std::vector<Step>& steps)
 {
     gScript.steps = steps;
+    gScript.next = 0;
+    gScript.read.clear();
     SetTimer(nullptr, 0, 150, RunScript);
     return RunCornerDialog(host, state);
+}
+
+std::string Narrow(const std::wstring& w)
+{
+    std::string out;
+    for (wchar_t c : w) out.push_back(c < 128 ? static_cast<char>(c) : '?');
+    return out;
 }
 
 const int kEdit = 2000;   // + corner * 2 + axis
 const int kOffset = 2102;
 const int kPreview = 2103;
-const int kUndistort = 2104;
+const int kUndo = 2104;
+const int kLink = 2105;
 
 int gFailures = 0;
 FILE* gOut = nullptr;
@@ -216,8 +245,78 @@ int RunTests(const wchar_t* path)
     }
     {
         FakeHost host; CornerDialogState s = StartState();
-        const bool ok = Run(host, s, { { kClick, kUndistort, L"" }, { kClick, IDOK, L"" } });
-        Check(ok && Same(s.result, fdmath::RectQuad(s.bounds)), "Undistort puts every corner where it is with no distortion", Describe(s.result));
+        const bool ok = Run(host, s, { { kClick, kUndo, L"" }, { kReadText, kUndo, L"" }, { kClick, IDOK, L"" } });
+        Check(ok && Same(s.result, fdmath::RectQuad(s.bounds)), "Undo puts every corner where it is with no distortion", Describe(s.result));
+        Check(gScript.read.size() == 1 && gScript.read[0] == L"Undo", "the button reads Undo", gScript.read.empty() ? "" : Narrow(gScript.read[0]));
+    }
+    {
+        // Typed, then Alt held: Undo reads Reset, Cancel still reads Cancel,
+        // and Reset puts back what the dialog opened with, not the undistorted
+        // corners, and leaves the dialog open for OK.
+        FakeHost host; CornerDialogState s = StartState();
+        const bool ok = Run(host, s, { { kSetText, kEdit + 0, L"100 pt" }, { kCommitField, kEdit + 0, L"" },
+                                       { kAltDown, 0, L"" }, { kYield, 0, L"" },
+                                       { kReadText, kUndo, L"" }, { kReadText, IDCANCEL, L"" },
+                                       { kClick, kUndo, L"" },
+                                       { kAltUp, 0, L"" }, { kYield, 0, L"" },
+                                       { kReadText, kUndo, L"" }, { kClick, IDOK, L"" } });
+        const bool labels = gScript.read.size() == 3 && gScript.read[0] == L"Reset" && gScript.read[1] == L"Cancel" && gScript.read[2] == L"Undo";
+        std::string shown;
+        for (const std::wstring& r : gScript.read) shown += (shown.empty() ? "" : ", ") + Narrow(r);
+        Check(labels, "with Alt held, Undo reads Reset and Cancel still reads Cancel; released, Undo again", shown);
+        Check(ok && Same(s.result, s.start), "Reset puts back every corner the dialog opened with, and the dialog stays open for OK", Describe(s.result));
+    }
+    {
+        FakeHost host; CornerDialogState s = StartState();
+        const bool ok = Run(host, s, { { kAltDown, 0, L"" }, { kYield, 0, L"" }, { kClick, IDCANCEL, L"" } });
+        Check(!ok, "with Alt held, Cancel still cancels", ok ? "OK" : "canceled");
+    }
+    {
+        // Linked, offsets: TL X moved 10 right of undistorted, so TR X moves
+        // 10 left of its undistorted place; Y fields untouched.
+        FakeHost host; CornerDialogState s = StartState();
+        s.start = fdmath::RectQuad(s.bounds);
+        const bool ok = Run(host, s, { { kClick, kOffset, L"" }, { kClick, kLink, L"" }, { kSetText, kEdit + 0, L"10" }, { kCommitField, kEdit + 0, L"" }, { kClick, IDOK, L"" } });
+        fdmath::Quad want = s.start; want.c[0].h += 10.0; want.c[1].h -= 10.0;
+        Check(ok && Same(s.result, want) && s.linked, "linked, an X offset on one corner moves the other corner of that horizontal edge the mirror-image way", Describe(s.result));
+    }
+    {
+        // Linked, positions: BR Y typed as a ruler position; TR Y mirrors about
+        // the middle of the right edge. The ruler's y runs down from 500.
+        FakeHost host; CornerDialogState s = StartState();
+        s.start = fdmath::RectQuad(s.bounds);
+        s.linked = true;
+        const bool ok = Run(host, s, { { kSetText, kEdit + 7, L"380" }, { kCommitField, kEdit + 7, L"" }, { kClick, IDOK, L"" } });
+        fdmath::Quad want = s.start;
+        want.c[3].v = 500.0 - 380.0;                          // artwork 120, 19.875 above the bottom
+        want.c[1].v = s.bounds.top - (want.c[3].v - s.bounds.bottom);   // 19.875 below the top
+        Check(ok && Same(s.result, want), "linked, a Y position on one corner mirrors onto the other corner of that vertical edge", Describe(s.result));
+    }
+    {
+        FakeHost host; CornerDialogState s = StartState();
+        s.start = fdmath::RectQuad(s.bounds);
+        s.linked = true;
+        const bool ok = Run(host, s, { { kKeyUp, kEdit + 4, L"" }, { kKeyUp, kEdit + 4, L"" }, { kClick, IDOK, L"" } });
+        fdmath::Quad want = s.start; want.c[2].h += 2.0; want.c[3].h -= 2.0;
+        Check(ok && Same(s.result, want), "linked, the arrow keys mirror too", Describe(s.result));
+    }
+    {
+        // Linked, from an edge that is already uneven: the other corner takes
+        // the mirror image of the offset typed, whatever offset it had, so the
+        // edge ends up centered. The top right starts 69.37 pt right of its
+        // undistorted place; the top left is typed 5 pt in.
+        FakeHost host; CornerDialogState s = StartState();
+        s.linked = true;
+        const bool ok = Run(host, s, { { kClick, kOffset, L"" }, { kSetText, kEdit + 0, L"5" }, { kCommitField, kEdit + 0, L"" }, { kClick, IDOK, L"" } });
+        fdmath::Quad want = s.start; want.c[0].h = s.bounds.left + 5.0; want.c[1].h = s.bounds.right - 5.0;
+        Check(ok && Same(s.result, want), "linked, from an uneven edge, the other corner takes the mirror image of the offset typed, and the edge is centered", Describe(s.result));
+    }
+    {
+        FakeHost host; CornerDialogState s = StartState();
+        s.linked = true;
+        const bool ok = Run(host, s, { { kClick, kLink, L"" }, { kSetText, kEdit + 2, L"300" }, { kCommitField, kEdit + 2, L"" }, { kClick, IDOK, L"" } });
+        fdmath::Quad want = s.start; want.c[1].h = 310.0;
+        Check(ok && Same(s.result, want) && !s.linked, "unlinked, a field moves its own corner only", Describe(s.result));
     }
     {
         FakeHost host; CornerDialogState s = StartState();
@@ -256,6 +355,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR cmdLine, int)
         state.colors.controlHot = RGB(0x4C, 0x4C, 0x4C);
         state.colors.controlPressed = RGB(0x2A, 0x2A, 0x2A);
     }
+    if (cmdLine != nullptr && wcsstr(cmdLine, L"/linked") != nullptr) state.linked = true;
     const wchar_t* exitAt = cmdLine ? wcsstr(cmdLine, L"/exit") : nullptr;
     if (exitAt != nullptr)
     {

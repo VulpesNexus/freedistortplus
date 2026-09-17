@@ -48,7 +48,9 @@ public:
 
 private:
     ASErr HandleScriptMessage(const char* selector, AIScriptMessage* message);
-    std::string OpenEditor();
+    /** Selects the editor on the selection. With `explain`, says why when
+        there is nothing it can edit. */
+    std::string OpenEditor(bool explain);
 
     AIMenuItemHandle fAboutMenu = nullptr;
     AIMenuItemHandle fEditorMenu = nullptr;

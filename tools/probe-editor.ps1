@@ -49,8 +49,8 @@ Invoke-Fdp 'FDP.clear(); FDP.pentagon("pent"); FDP.selectOnly("pent");' | Out-Nu
 $opened = Send-AiMessage 'editor open'
 $status = Send-AiMessage 'editor status'
 Say ($opened.TrimEnd()); Say ($status.TrimEnd())
-Check 'open' 'the command adds a Free Distort when there is none and selects the editor' 'active, target valid, bounds from Adobe' ("{0}, {1}, {2}" -f (Field $status 'active'), (Field $status 'target'), (Field $status 'bounds from')) ((Field $status 'active') -eq 'yes' -and (Field $status 'target') -eq 'valid' -and (Field $status 'bounds from') -eq 'Adobe')
-Check 'open' 'an untouched effect shows its handles on the input bounds' '(90,330 340,330 90,100 340,100)' (Field $status 'quad') ((Field $status 'quad') -eq '(90,330 340,330 90,100 340,100)')
+Check 'open' 'the command selects the editor on an object with no Free Distort, with bounds from Adobe, and adds nothing until the first edit' 'active, target valid, none yet, bounds from Adobe, no Free Distort' ("{0}, {1}, {2}, bounds from {3}, {4}" -f (Field $status 'active'), (Field $status 'target'), (Field $status 'location'), (Field $status 'bounds from'), (((Send-AiMessage 'fd list') -split "`r?`n")[0] -replace "`t", ' ')) ((Field $status 'active') -eq 'yes' -and (Field $status 'target') -eq 'valid' -and (Field $status 'location') -eq 'none yet' -and (Field $status 'bounds from') -eq 'Adobe' -and ((Send-AiMessage 'fd list') -split "`r?`n")[0] -eq 'object')
+Check 'open' 'its handles sit on the input bounds' '(90,330 340,330 90,100 340,100)' (Field $status 'quad') ((Field $status 'quad') -eq '(90,330 340,330 90,100 340,100)')
 
 # ---- one free drag, one undo step ---------------------------------------------------
 
@@ -137,7 +137,7 @@ Check 'moved art' 'a drag after the move writes source = the new input bounds' '
 Fresh
 Send-AiMessage 'fd append' | Out-Null
 Send-AiMessage 'editor refresh' 'measure' | Out-Null
-$listed = (Send-AiMessage 'fd list').Trim()
+$listed = ((Send-AiMessage 'fd list') -split "`r?`n")[0].Trim()
 $status = Send-AiMessage 'editor status'
 Check 'instances' 'two Free Distorts on one object are both found, and the editor says which it took' 'post-effects 0 and 1; one chosen, reason given' ("{0}; post-effect {1}, instances {2}, by focus {3}" -f ($listed -replace "`t", ' '), (Field $status 'post-effect'), (Field $status 'instances'), (Field $status 'chosen by focus')) ($listed -eq "object`t0`t1" -and (Field $status 'instances') -eq '2')
 $chosen = [int] (Field $status 'post-effect')

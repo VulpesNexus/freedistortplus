@@ -1,0 +1,48 @@
+probe	group	case	expected	observed	status
+appearance	fill	a Free Distort can be put inside the fill	a location	at paint:1:0; object paint:1:0	PASS
+appearance	fill	Adobe's edit path answers for one inside the fill: the input bounds are the path's geometric bounds, the stroke not counted	[90 330 340 100] from Adobe	[90 330 340 100] from Adobe, asked 1 times	PASS
+appearance	fill	Adobe draws one inside the fill with the same bilinear map, on that paint alone	within 1e-6 pt	5.91E-10 pt	PASS
+appearance	fill	...and the other paint keeps the undistorted path	within 1e-6 pt	0 pt	PASS
+appearance	stroke	a Free Distort can be put inside the stroke	a location	at paint:0:0; object paint:0:0	PASS
+appearance	stroke	Adobe's edit path answers for one inside the stroke: the input bounds are the path's geometric bounds, the stroke not counted	[90 330 340 100] from Adobe	[90 330 340 100] from Adobe, asked 1 times	PASS
+appearance	stroke	Adobe draws one inside the stroke with the same bilinear map, on that paint alone	within 1e-6 pt	5.91E-10 pt	PASS
+appearance	stroke	...and the other paint keeps the undistorted path	within 1e-6 pt	0 pt	PASS
+appearance	pre-effect	a Free Distort can be put above the fill and stroke	a location	at pre:0; object pre:0	PASS
+appearance	pre-effect	Adobe's edit path answers for one above the fill and stroke: the input bounds are the path's geometric bounds, the stroke not counted	[90 330 340 100] from Adobe	[90 330 340 100] from Adobe, asked 1 times	PASS
+appearance	pre-effect	Adobe draws one above the fill and stroke with the same bilinear map, on the fill and the stroke alike	every expanded anchor within 1e-6 pt	10 anchors, 5.91E-10 pt	PASS
+appearance	editor	drags made the moment the editor is selected, on a history a script has just cleared, that recorded no undo step (0.1.0: 1 of 20)		0 of 6	MEASURED
+appearance	editor	the editor takes a Free Distort inside a fill, asks Adobe for its bounds, and puts the handles on them	paint:1:0, fill 1, effect 0, from Adobe, (90,330 340,330 90,100 340,100)	paint:1:0, fill 1, effect 0, from Adobe, (90,330 340,330 90,100 340,100)	PASS
+appearance	editor	a drag writes into the fill's Free Distort	(60,360 340,330 90,100 340,100)	(60,360 340,330 90,100 340,100)	PASS
+appearance	editor	...as one undo step, adding nothing to the whole object	past 1; object paint:1:0	past 1; object paint:1:0	PASS
+appearance	editor	...which one Undo takes back	entries 0	entries 0 src (absent) dst (absent)	PASS
+appearance	editor	the corners dialog commits into the fill's Free Distort	(70,330 340,330 90,100 340,100); past 1	(70,330 340,330 90,100 340,100); past 1; committed (70,330 340,330 90,100 340,100)	PASS
+appearance	editor	an arrow key moves the selected corner of the fill's Free Distort, as one undo step	(90,330 340,330 90,100 340.0028,100); past 1	(90,330 340,330 90,100 340.0028,100); past 1	PASS
+appearance	editor	a drag writes into a stroke's Free Distort the same way	(90,330 340,330 90,100 350,80); past 1	(90,330 340,330 90,100 350,80); past 1; object paint:0:0	PASS
+appearance	editor	and into a pre-effect	pre:0; (90,330 360,350 90,100 340,100); past 1	pre:0; (90,330 360,350 90,100 340,100); past 1	PASS
+appearance	outline	with a Free Distort inside the only paint there is, the drag's outline is exactly where Adobe draws on release	whole yes; within 1e-6 pt	whole yes; preview of 1 paths, 5 segments (captured before the drag); 0 pt	PASS
+appearance	outline	with another fill or stroke drawn beside it, the outline is not offered, and the status says why	whole no; a reason	whole no; another fill or stroke is drawn beside the one this Free Distort is on	PASS
+appearance	several	a Free Distort inside a fill and one on the whole object are both found	object paint:1:0 0	object paint:1:0 0	PASS
+appearance	several	the one the Appearance panel has in focus is the one edited, inside the fill included	paint:1:0, chosen by focus	paint:1:0, chosen by focus yes	PASS
+appearance	several	...and moving the focus while the tool stays active moves the editor	0, chosen by focus	0, chosen by focus yes	PASS
+appearance	none yet	an object with no Free Distort gets handles on its input bounds, asked of Adobe, and selecting the editor adds nothing	valid, none yet, from Adobe, (90,330 340,330 90,100 340,100); object; past 0	valid, none yet, from Adobe, (90,330 340,330 90,100 340,100); object; past 0	PASS
+appearance	none yet	path: the handles' bounds, asked before the object has a Free Distort, are the ones Adobe reports once it has one	[90 330 340 100] from Adobe	[90 330 340 100] from Adobe; nothing added before: object	PASS
+appearance	none yet	compound path: the handles' bounds, asked before the object has a Free Distort, are the ones Adobe reports once it has one	[90 320 340 100] from Adobe	[90 320 340 100] from Adobe; nothing added before: object	PASS
+appearance	none yet	group: the handles' bounds, asked before the object has a Free Distort, are the ones Adobe reports once it has one	[90 390 520 100] from Adobe	[90 390 520 100] from Adobe; nothing added before: object	PASS
+appearance	none yet	clipping group: the handles' bounds, asked before the object has a Free Distort, are the ones Adobe reports once it has one	[60 360 390 60] from Adobe	[60 360 390 60] from Adobe; nothing added before: object	PASS
+appearance	none yet	point text: the handles' bounds, asked before the object has a Free Distort, are the ones Adobe reports once it has one, which is not the frame	[125.47265625 388.627929688 323.470214844 338.943359375] from Adobe, not [120 400 325.33984375 321.735351562]	[125.47265625 388.627929688 323.470214844 338.943359375] from Adobe; nothing added before: object	PASS
+appearance	none yet	area text: the handles' bounds, asked before the object has a Free Distort, are the ones Adobe reports once it has one, which is not the frame	[100.432128906 420.001464844 354.133300781 345.120117188] from Adobe, not [100 420 360 260]	[100.432128906 420.001464844 354.133300781 345.120117188] from Adobe; nothing added before: object	PASS
+appearance	none yet	symbol instance: the handles' bounds, asked before the object has a Free Distort, are the ones Adobe reports once it has one	[120 380 370 150] from Adobe	[120 380 370 150] from Adobe; nothing added before: object	PASS
+appearance	none yet	the first drag on point text with no Free Distort writes the glyphs' bounds as its source, the ones Adobe gave when the editor was selected	(125.47265625,388.627929688 323.470214844,388.627929688 125.47265625,338.943359375 323.470214844,338.943359375)	(125.47265625,388.627929688 323.470214844,388.627929688 125.47265625,338.943359375 323.470214844,338.943359375); bounds from Adobe	PASS
+appearance	none yet	a drag canceled with Escape adds nothing and leaves no undo step	object; past 0	object; past 0	PASS
+appearance	none yet	the first drag adds the Free Distort on the whole object, with the source Adobe would write, as one undo step	object 0; src (90,330 340,330 90,100 340,100) dst (90,330 340,330 90,100 360,80); past 1	object 0; entries 16 src (90,330 340,330 90,100 340,100) dst (90,330 340,330 90,100 360,80); past 1	PASS
+appearance	none yet	...one Undo takes the effect away again, and the editor goes back to offering handles	object; valid, none yet	object; valid, none yet	PASS
+appearance	none yet	...and Redo puts it back	object 0; dst (90,330 340,330 90,100 360,80)	object 0; (90,330 340,330 90,100 360,80)	PASS
+appearance	none yet	the corners dialog closed with OK and nothing typed adds nothing	object; past 0	object; past 0; OK with nothing changed	PASS
+appearance	none yet	...Cancel after a previewed value adds nothing either	object; past 0	object; past 0; canceled	PASS
+appearance	none yet	...and OK after a typed value adds it, as one undo step	object 0; dst (70,330 340,330 90,100 340,100); past 1	object 0; (70,330 340,330 90,100 340,100); past 1	PASS
+appearance	none yet	an arrow key adds it too, as one undo step	object 0; (90,330 340,330 90,100 340.0028,100); past 1	object 0; (90,330 340,330 90,100 340.0028,100); past 1	PASS
+appearance	none yet	the menu command selects the editor and adds nothing by itself	object; past 0	object; past 0	PASS
+appearance	explain	a double-click on the tool with two objects selected opens no dialog and says why	no dialog; Select only one object	dialog none; FreeDistort+ cannot edit the selection.  Select only one object. FreeDistort+ edits one object's Free Distort at a time.	PASS
+appearance	explain	...on an embedded image, it says Free Distort does not change raster images	raster	FreeDistort+ cannot edit the selection.  Free Distort does not change raster images.	PASS
+appearance	explain	the menu command says why too	Nothing to edit: more than one object is selected	Editor selected. Nothing to edit: more than one object is selected.	PASS
+appearance	explain	with alerts allowed the explanation is shown in an alert, which Enter closes	an alert opened during the call; the call returned	#32770 "Adobe Illustrator": Adobe Illustrator | OS_ViewContainer | OS_ViewContainer | OS_EditTextContainer | FreeDistort+ cannot edit the selection. Select only one object. FreeDistort+ edits one object's Free Distort at a time. | OS_ViewContainer | OS_EditTextContainer | FreeDistort+ cannot edit the selection. Select only one object. FreeDistort+ edits one object's Free Distort at a time.; call returned	PASS

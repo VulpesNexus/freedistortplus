@@ -36,7 +36,8 @@ namespace
     const int kIdPosition = 2101;
     const int kIdOffset = 2102;
     const int kIdPreview = 2103;
-    const int kIdUndistort = 2104;
+    const int kIdUndo = 2104;
+    const int kIdLink = 2105;
 
     const wchar_t* const kClassName = L"VulpesNexusFreeDistortCorners";
     const wchar_t* const kTitle = L"Free Distort Corners";
@@ -59,6 +60,7 @@ namespace
     const int kClientWidth = kMargin * 2 + kBlockWidth * 2 + kBlockGap;
     const int kModeTop = kMargin + kRowHeight * 2 + 4;
     const int kButtonsTop = kModeTop + 32;
+    const int kLinkWidth = 96;
     const int kClientHeight = kButtonsTop + kButtonHeight + kMargin;
 
     struct DialogData
@@ -75,8 +77,9 @@ namespace
         bool finished = false;
         bool updating = false;
         bool previewShowsCurrent = false;
-        /** Alt is held, so Cancel reads Reset. */
+        /** Alt is held, so Undo reads Reset. */
         bool altReset = false;
+        HWND tooltip = nullptr;
         fdmath::Quad previewed;
 
         int dpi = 96;
@@ -156,6 +159,50 @@ namespace
         else dd->current.c[corner].v = artwork.v;
     }
 
+    /** The offset of one component of a corner from its undistorted place, as
+        the ruler measures it, whichever mode the fields are showing. */
+    double DisplayOffset(DialogData* dd, int corner, int axis)
+    {
+        const fdmath::Pt d = fdmath::Sub(dd->host->ToDisplay(dd->current.c[corner]),
+                                         dd->host->ToDisplay(BoundsCorner(dd->state->bounds, corner)));
+        return axis == 0 ? d.h : d.v;
+    }
+
+    void SetDisplayOffset(DialogData* dd, int corner, int axis, double offset)
+    {
+        fdmath::Pt d = dd->host->ToDisplay(dd->current.c[corner]);
+        const fdmath::Pt base = dd->host->ToDisplay(BoundsCorner(dd->state->bounds, corner));
+        if (axis == 0) d.h = base.h + offset; else d.v = base.v + offset;
+        const fdmath::Pt artwork = dd->host->FromDisplay(d);
+        if (axis == 0) dd->current.c[corner].h = artwork.h;
+        else dd->current.c[corner].v = artwork.v;
+    }
+
+    /** The field on the other corner of the same edge: for an X field the
+        other end of its horizontal edge, for a Y field the other end of its
+        vertical edge. Corners are numbered 0 top left, 1 top right, 2 bottom
+        left, 3 bottom right. */
+    int LinkedField(int k)
+    {
+        const int corner = k / 2, axis = k % 2;
+        const int partner = axis == 0 ? (corner ^ 1) : (corner ^ 2);
+        return partner * 2 + axis;
+    }
+
+    void ShowField(DialogData* dd, int k);
+
+    /** With the link on, the other corner of the edge takes the mirror image
+        of field `k`'s offset, so the edge narrows or widens about its middle.
+        Returns the field that changed, or -1. */
+    int MirrorAcrossEdge(DialogData* dd, int k)
+    {
+        if (!dd->state->linked) return -1;
+        const int other = LinkedField(k);
+        SetDisplayOffset(dd, other / 2, other % 2, -DisplayOffset(dd, k / 2, k % 2));
+        ShowField(dd, other);
+        return other;
+    }
+
     void ShowField(DialogData* dd, int k)
     {
         dd->updating = true;
@@ -212,6 +259,7 @@ namespace
         }
         SetFieldValue(dd, k / 2, k % 2, points);
         ShowField(dd, k);
+        MirrorAcrossEdge(dd, k);
         Republish(dd);
     }
 
@@ -235,6 +283,7 @@ namespace
             const double step = unit * ((GetKeyState(VK_SHIFT) < 0) ? 10.0 : 1.0);
             SetFieldValue(dd, k / 2, k % 2, FieldValue(dd, k / 2, k % 2) + (wp == VK_UP ? step : -step));
             ShowField(dd, k);
+            MirrorAcrossEdge(dd, k);
             Republish(dd);
             SendMessageW(hwnd, EM_SETSEL, 0, -1);
             return 0;
@@ -425,6 +474,48 @@ namespace
         }
     }
 
+    /** The link toggle: two chain links, joined and in the accent color when
+        the edges are linked, apart when they are not, the way Illustrator
+        draws its own links; then the label. */
+    void DrawLink(DialogData* dd, const DRAWITEMSTRUCT* di, bool on)
+    {
+        const CornerDialogColors& t = dd->theme;
+        const bool focused = (di->itemState & ODS_FOCUS) != 0;
+        const bool hot = dd->hot == static_cast<int>(di->CtlID);
+        RECT rc = di->rcItem;
+        FillSolid(di->hDC, rc, t.background);
+        const int line = Hairline(dd->dpi);
+
+        const int side = Px(16, dd->dpi);
+        const int left = rc.left;
+        const int cx = left + side / 2, cy = (rc.top + rc.bottom) / 2;
+        const int w = Px(7, dd->dpi), linkHeight = Px(9, dd->dpi), reach = Px(2, dd->dpi);
+        // Joined: each link reaches past the middle into the other. Apart: a
+        // gap between them.
+        const int topBottom = on ? cy + reach : cy - reach - 1;
+        const int bottomTop = on ? cy - reach : cy + reach + 1;
+        const COLORREF ink = on ? t.focusRing : (hot ? t.editText : t.text);
+        const HPEN pen = CreatePen(PS_SOLID, line * 2, ink);
+        const HGDIOBJ oldPen = SelectObject(di->hDC, pen);
+        const HGDIOBJ oldBrush = SelectObject(di->hDC, GetStockObject(HOLLOW_BRUSH));
+        const int round = Px(5, dd->dpi);
+        RoundRect(di->hDC, cx - w / 2, topBottom - linkHeight, cx + w / 2 + 1, topBottom, round, round);
+        RoundRect(di->hDC, cx - w / 2, bottomTop, cx + w / 2 + 1, bottomTop + linkHeight, round, round);
+        SelectObject(di->hDC, oldBrush);
+        SelectObject(di->hDC, oldPen);
+        DeleteObject(pen);
+
+        RECT label = rc;
+        label.left = left + side + Px(6, dd->dpi);
+        DrawText(dd, di->hDC, di->hwndItem, label, t.text, DT_LEFT);
+        if (focused)
+        {
+            RECT ring = rc;
+            InflateRect(&ring, -line, -line);
+            FrameThick(di->hDC, ring, t.focusRing, line);
+        }
+    }
+
     HWND Make(HWND parent, HINSTANCE inst, const wchar_t* cls, const wchar_t* text, DWORD style,
               int x, int y, int w, int h, int id, int dpi)
     {
@@ -474,8 +565,13 @@ namespace
                 Make(hwnd, inst, L"BUTTON", L"Preview", WS_TABSTOP | BS_OWNERDRAW,
                      kMargin, kButtonsTop, 96, kButtonHeight, kIdPreview, dpi);
                 const int right = kClientWidth - kMargin;
-                Make(hwnd, inst, L"BUTTON", L"Undistort", WS_TABSTOP | BS_OWNERDRAW,
-                     right - kButtonWidth * 3 - 16, kButtonsTop, kButtonWidth, kButtonHeight, kIdUndistort, dpi);
+                // With the mode buttons, because it changes what a typed value
+                // does, and labeled, because a chain alone among eight fields
+                // read as belonging to whichever label it sat next to.
+                const HWND link = Make(hwnd, inst, L"BUTTON", L"Link edges", WS_TABSTOP | BS_OWNERDRAW,
+                                       right - kLinkWidth, kModeTop, kLinkWidth, 22, kIdLink, dpi);
+                Make(hwnd, inst, L"BUTTON", L"Undo", WS_TABSTOP | BS_OWNERDRAW,
+                     right - kButtonWidth * 3 - 16, kButtonsTop, kButtonWidth, kButtonHeight, kIdUndo, dpi);
                 Make(hwnd, inst, L"BUTTON", L"Cancel", WS_TABSTOP | BS_OWNERDRAW,
                      right - kButtonWidth * 2 - 8, kButtonsTop, kButtonWidth, kButtonHeight, IDCANCEL, dpi);
                 Make(hwnd, inst, L"BUTTON", L"OK", WS_TABSTOP | BS_OWNERDRAW,
@@ -490,8 +586,23 @@ namespace
 
                 for (int k = 0; k < 8; ++k)
                     SetWindowSubclass(dd->edits[k], EditSubclassProc, static_cast<UINT_PTR>(kIdEditBase + k), reinterpret_cast<DWORD_PTR>(dd));
-                for (int id : { kIdPosition, kIdOffset, kIdPreview, kIdUndistort, static_cast<int>(IDCANCEL), static_cast<int>(IDOK) })
+                for (int id : { kIdPosition, kIdOffset, kIdPreview, kIdLink, kIdUndo, static_cast<int>(IDCANCEL), static_cast<int>(IDOK) })
                     SetWindowSubclass(GetDlgItem(hwnd, id), HoverSubclassProc, static_cast<UINT_PTR>(id), reinterpret_cast<DWORD_PTR>(dd));
+
+                dd->tooltip = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr, WS_POPUP | TTS_ALWAYSTIP | TTS_NOPREFIX,
+                                              CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, hwnd, nullptr, inst, nullptr);
+                if (dd->tooltip != nullptr)
+                {
+                    TOOLINFOW tip;
+                    ZeroMemory(&tip, sizeof(tip));
+                    tip.cbSize = sizeof(tip);
+                    tip.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
+                    tip.hwnd = hwnd;
+                    tip.uId = reinterpret_cast<UINT_PTR>(link);
+                    tip.lpszText = const_cast<wchar_t*>(L"Link edges: the other corner of the same edge takes the mirror image of each X or Y offset, so the edge stays centered");
+                    SendMessageW(dd->tooltip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&tip));
+                    SendMessageW(dd->tooltip, TTM_SETMAXTIPWIDTH, 0, Px(320, dpi));
+                }
 
                 ShowAll(dd);
                 return 0;
@@ -555,6 +666,7 @@ namespace
                     if (di->CtlType == ODT_BUTTON)
                     {
                         if (di->CtlID == kIdPreview) DrawToggle(dd, di, false, dd->state->preview);
+                        else if (di->CtlID == kIdLink) DrawLink(dd, di, dd->state->linked);
                         else if (di->CtlID == kIdPosition) DrawToggle(dd, di, true, !dd->state->offsets);
                         else if (di->CtlID == kIdOffset) DrawToggle(dd, di, true, dd->state->offsets);
                         else DrawPushButton(dd, di);
@@ -589,9 +701,20 @@ namespace
                         InvalidateRect(GetDlgItem(hwnd, kIdPreview), nullptr, TRUE);
                         Republish(dd);
                         return 0;
-                    case kIdUndistort:
-                        // Every corner back where it is with no distortion.
-                        dd->current = fdmath::RectQuad(dd->state->bounds);
+                    case kIdLink:
+                        dd->state->linked = !dd->state->linked;
+                        InvalidateRect(GetDlgItem(hwnd, kIdLink), nullptr, TRUE);
+                        return 0;
+                    case kIdUndo:
+                        // With Alt held, Undo reads Reset, and puts the fields
+                        // back to what they were when the dialog opened, the
+                        // way Adobe's dialogs reset. Without, every corner goes
+                        // back where it is with no distortion. Either way the
+                        // dialog stays open.
+                        if (dd->altReset && reinterpret_cast<HWND>(lp) == GetDlgItem(hwnd, kIdUndo))
+                            dd->current = dd->state->start;
+                        else
+                            dd->current = fdmath::RectQuad(dd->state->bounds);
                         ShowAll(dd);
                         Republish(dd);
                         return 0;
@@ -603,16 +726,6 @@ namespace
                         return 0;
                     }
                     case IDCANCEL:
-                        // With Alt held, Cancel reads Reset, as in Adobe's own
-                        // dialogs: the fields go back to what they were when
-                        // the dialog opened, and the dialog stays open.
-                        if (dd->altReset && reinterpret_cast<HWND>(lp) == GetDlgItem(hwnd, IDCANCEL))
-                        {
-                            dd->current = dd->state->start;
-                            ShowAll(dd);
-                            Republish(dd);
-                            return 0;
-                        }
                         dd->committed = false;
                         DestroyWindow(hwnd);
                         return 0;
@@ -621,6 +734,18 @@ namespace
                 }
                 break;
             }
+
+            case WM_ACTIVATE:
+                // Alt held and then Alt+Tab to another window: the key-up goes
+                // there, so the dialog would keep reading Reset.
+                if (dd != nullptr && LOWORD(wp) == WA_INACTIVE && dd->altReset)
+                {
+                    dd->altReset = false;
+                    const HWND undo = GetDlgItem(hwnd, kIdUndo);
+                    SetWindowTextW(undo, L"Undo");
+                    InvalidateRect(undo, nullptr, TRUE);
+                }
+                break;
 
             case WM_CLOSE:
                 if (dd) dd->committed = false;
@@ -715,18 +840,18 @@ bool RunCornerDialog(CornerDialogHost& host, CornerDialogState& state)
         }
         if (dd.finished) break;
 
-        // Alt turns Cancel into Reset while it is held. Its key messages are
-        // not passed on: on their own they would put the window's system menu
-        // into keyboard mode.
+        // Alt turns Undo into Reset while it is held. Its key messages are not
+        // passed on: on their own they would put the window's system menu into
+        // keyboard mode.
         if ((msg.message == WM_SYSKEYDOWN || msg.message == WM_SYSKEYUP || msg.message == WM_KEYUP) && msg.wParam == VK_MENU)
         {
             const bool held = msg.message == WM_SYSKEYDOWN;
             if (held != dd.altReset)
             {
                 dd.altReset = held;
-                const HWND cancel = GetDlgItem(hwnd, IDCANCEL);
-                SetWindowTextW(cancel, held ? L"Reset" : L"Cancel");
-                InvalidateRect(cancel, nullptr, TRUE);
+                const HWND undo = GetDlgItem(hwnd, kIdUndo);
+                SetWindowTextW(undo, held ? L"Reset" : L"Undo");
+                InvalidateRect(undo, nullptr, TRUE);
             }
             continue;
         }
@@ -741,8 +866,8 @@ bool RunCornerDialog(CornerDialogHost& host, CornerDialogState& state)
         {
             const HWND focused = GetFocus();
             const int id = focused != nullptr ? GetDlgCtrlID(focused) : 0;
-            const bool onButton = id == kIdUndistort || id == IDCANCEL || id == IDOK || id == kIdPreview ||
-                                  id == kIdPosition || id == kIdOffset;
+            const bool onButton = id == kIdUndo || id == IDCANCEL || id == IDOK || id == kIdPreview ||
+                                  id == kIdPosition || id == kIdOffset || id == kIdLink;
             SendMessageW(hwnd, WM_COMMAND, MAKEWPARAM(onButton ? id : IDOK, BN_CLICKED),
                          reinterpret_cast<LPARAM>(onButton ? focused : nullptr));
             continue;

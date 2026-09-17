@@ -40,7 +40,7 @@ One test needs no Illustrator. It compiles *QuadMath.h* unmodified and checks it
 .\tools\run-mathtest.ps1
 ```
 
-The rest drive a real Illustrator over COM, with the plugin installed. They work only in their own document, *fdp-probe.ai* in the temp folder, found by name, and never in whatever document happens to be open:
+The rest drive a real Illustrator over COM, with the plugin installed. They work only in their own documents, *fdp-probe.ai* in points and *fdp-probe-mm.ai* in millimeters, in the temp folder, found by name, and never in whatever document happens to be open. They leave both open: a script that closes one document and activates another is where Illustrator 30.7.0 crashes (section M of the investigation):
 
 ```powershell
 .\tools\probe-poc.ps1            # the plugin and Adobe's own dialog edit the same state
@@ -54,13 +54,14 @@ python .\tools\solve-mapping.py  # which model fits
 .\tools\probe-source-quads.ps1   # non-rectangular sources: the drawing, and Adobe's own commit, over 121 cases
 .\tools\probe-source-follow.ps1  # Illustrator's own operations on distorted art
 python .\tools\solve-source-quads.py    # which reading of a source fits
-.\tools\probe-numeric.ps1        # the corners dialog and arrow keys, in the host
+.\tools\probe-numeric.ps1        # the corners dialog and arrow keys, in the host, in points and in millimeters
+.\tools\probe-appearance.ps1     # Free Distort inside a fill or stroke, above them, and on objects with none yet; explanations
 .\tools\probe-snap.ps1           # Illustrator's Smart Guides during a drag, with this tool's own targets
 .\tools\probe-lifecycle.ps1      # the object, the effect, or the document changing under the editor; a leak watch
 python .\tools\make-support-matrix.py   # regenerates docs/FREE_DISTORT_SUPPORT_MATRIX.md from the results
 ```
 
-A drag with the real mouse cannot be scripted (section F of the investigation), so a person makes it and *tools/record-manual-drag.ps1* reads everything back over COM; its own help lists the steps before and after the drag. The same holds for *tools/record-free-transform.ps1* (one drag with Illustrator's *Free Transform* tool at a time, classified by *python .\tools\solve-free-transform.py*), *tools/record-manual-checks.ps1* (the icon, the dialog, the About window, a real click and real arrow keys), and *tools/record-manual-snap.ps1* (a snap onto another path's anchor, which Smart Guides offer only once the pointer has passed over it; `-Phase setup`, the drag, then `-Phase read`).
+A drag with the real mouse cannot be scripted (section F of the investigation), so a person makes it and *tools/record-manual-drag.ps1* reads everything back over COM; its own help lists the steps before and after the drag. The same holds for *tools/record-free-transform.ps1* (one drag with Illustrator's *Free Transform* tool at a time, classified by *python .\tools\solve-free-transform.py*), *tools/record-manual-checks.ps1* (the icon, the dialog, the About window, a real click and real arrow keys), *tools/record-manual-appearance.ps1* (the explanations a double-click and a canvas click give, and a Free Distort put inside a fill from the *Appearance* panel), and *tools/record-manual-snap.ps1* (a snap onto another path's anchor, which Smart Guides offer only once the pointer has passed over it; `-Phase setup`, the drag, then `-Phase read`).
 
 Two windows can be looked at without Illustrator. Each harness builds the plugin's own source file unmodified:
 
@@ -99,7 +100,7 @@ Probe scripts share *tools/fixtures.jsx*, and work only in their own document, *
 
 ## The test bridge
 
-The plugin answers `app.sendScriptMessage("FreeDistortPlus", selector, arguments)`. The probes use these selectors:
+The plugin answers `app.sendScriptMessage("FreeDistortPlus", selector, arguments)`. The probes use these selectors. A *location* names one Free Distort in an appearance: `2` is post-effect 2, `pre:0` is pre-effect 0, and `paint:1:0` is effect 0 of paint field 1, a fill or a stroke.
 
 | Selector | Arguments | Does |
 | --- | --- | --- |
@@ -110,11 +111,16 @@ The plugin answers `app.sendScriptMessage("FreeDistortPlus", selector, arguments
 | `edit effect` | `index` | Adobe's own editor for that post-effect, as a double-click would open it |
 | `remove effect`, `move effect` | `index`, `from,to` | restack post-effects |
 | `undo count`, `undo clear` | | undo and redo transaction counts; forget the current document's history |
-| `fd list`, `fd read`, `fd bounds` | `index` | find, read, and measure input bounds of Free Distort |
-| `fd write` | `index\|l,t,r,b\|8 numbers` | write a source rectangle and destination quad |
-| `fd corner` | `index\|corner\|h,v` | move one corner in on-canvas coordinates |
-| `fd append` | | add an identity Free Distort |
+| `fd list` | | every Free Distort's location, and the one in focus |
+| `fd read`, `fd bounds` | location; `none` for bounds | read, and measure input bounds; `none` asks about the Free Distort an object with none would get |
+| `fd write` | `location\|l,t,r,b\|8 numbers` | write a source rectangle and destination quad |
+| `fd corner` | `location\|corner\|h,v` | move one corner in on-canvas coordinates |
+| `fd append` | none, `paint:field`, or `pre` | add an empty Free Distort on the whole object, inside a fill or stroke, or above them |
+| `fd whole` | location | whether that Free Distort's result is the whole appearance, which the drag outline needs, and why not |
+| `appearance focus` | `paint:field`, `effect:post:n`, `effect:paint:field:n`, or `none` | move the *Appearance* panel's focus |
+| `interaction` | | whether Illustrator may show alerts now |
 | `editor open`, `editor status`, `editor refresh`, `editor handles` | `measure` for refresh | the editor's own state |
+| `editor command`, `editor double-click` | | what the menu command and a double-click on the tool run, explanations included |
 | `editor drag` | `corner\|mode\|cancelAt\|h,v;h,v;...` | run a drag through the editor's drag code; mode is `free`, `axis`, `symmetric`, or `converging` |
 | `editor preview open`, `editor preview points`, `editor preview close` | `corner\|mode\|h,v`, none, none | leave a drag open, read the outline it draws, then release it |
 | `editor reset` | | zero the editor's tool-message counters |
@@ -136,7 +142,7 @@ The binary that ships is the binary that was tested, so nothing is rebuilt after
 1. Set the version in *plugin/Source/FDPID.h* and commit, so the working tree is clean.
 2. `.\tools\probe-build.ps1` rebuilds both configurations and records the Release binary in *docs/evidence/build.txt*: warnings, identity, runtime, dependencies, embedded paths, and its SHA-256.
 3. `.\tools\install.ps1`, restart Illustrator, and `.\tools\run-detached.ps1 -Probe run-suite.ps1`. The suite checks before every probe that Illustrator renders a Free Distort, and stops if it does not. Keep Illustrator's window restored rather than minimized: `Start-Ai` in *tools/ai.ps1* starts it minimized so it does not take the foreground, and a capture of the document view behind the corners dialog came out blank that way.
-4. The checks made by hand: *record-manual-drag.ps1*, *record-manual-checks.ps1*, and *record-manual-snap.ps1*. Then `.\tools\capture-harness.ps1`, *tools/capture-view.ps1* for *editor-handles-on-canvas.png*, and `python .\tools\make-support-matrix.py`.
+4. The checks made by hand: *record-manual-drag.ps1*, *record-manual-checks.ps1*, *record-manual-appearance.ps1*, and *record-manual-snap.ps1*. Then `.\tools\capture-harness.ps1`, *tools/capture-view.ps1* for *editor-handles-on-canvas.png*, and `python .\tools\make-support-matrix.py`.
 5. `.\tools\make-release.ps1` refuses to pack unless the binary is the one *build.txt* records and the one installed, every evidence file postdates the build, and no check failed. It writes *dist\FreeDistortPlus-\<version>.zip*, and the symbol file beside it rather than inside it.
 
 Files in *docs/evidence/history/* are older runs kept for the record, dated in their names, and are not claimed to describe the current binary.

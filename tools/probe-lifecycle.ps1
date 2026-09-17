@@ -75,9 +75,10 @@ Check 'deleted' 'after its object is deleted the editor holds no target and a dr
 Fresh
 Send-AiMessage 'editor drag' '1|free|-1|400,340' | Out-Null
 Send-AiMessage 'remove effect' '0' | Out-Null
-$drag = Send-AiMessage 'editor drag' '1|free|-1|420,360'
 $status = Send-AiMessage 'editor status'
-Check 'removed' 'after its Free Distort is removed from the appearance a drag writes nothing and says why' 'could not begin: no Free Distort' ("{0}; why {1}" -f $drag.Trim(), (Field $status 'why')) ($drag -match 'could not begin' -and (Field $status 'why') -match 'no Free Distort')
+$drag = Send-AiMessage 'editor drag' '1|free|-1|420,360'
+$listed = ((Send-AiMessage 'fd list') -split "`r?`n")[0] -replace "`t", ' '
+Check 'removed' 'after its Free Distort is removed from the appearance, the editor never writes into the removed one: it offers the object as one with none, and a drag adds a new Free Distort from the undistorted corners' 'none yet; object 0; (90,330 420,360 90,100 340,100)' ("{0}; {1}; {2}" -f (Field $status 'location'), $listed, (Dst 0)) ((Field $status 'location') -eq 'none yet' -and $listed -eq 'object 0' -and (Dst 0) -eq '(90,330 420,360 90,100 340,100)')
 
 Fresh
 Send-AiMessage 'editor drag' '1|free|-1|400,340' | Out-Null

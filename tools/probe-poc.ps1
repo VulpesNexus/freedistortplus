@@ -53,17 +53,30 @@ Save-ProbeTranscript -Path (Join-Path $evidence 'registry.txt') -Lines @('Every 
 $entry = ($registry -split "`r?`n") | Where-Object { $_ -match "`tAdobe Free Distort`t" } | Select-Object -First 1
 Check 'find' 'the effect is registered by Adobe, with the title the Appearance panel shows' 'Adobe Free Distort / Free Distort' $entry ($entry -match "`tAdobe Free Distort`tFree Distort`t")
 
-$listed = Send-AiMessage 'fd list'
-Check 'find' 'the plugin finds it again by name' 'object, post-effect 0' ($listed.Trim()) ($listed.Trim() -eq "object`t0")
+# The first line lists the object's Free Distorts; a second names the focus.
+$listed = ((Send-AiMessage 'fd list') -split "`r?`n")[0].Trim()
+Check 'find' 'the plugin finds it again by name' 'object, post-effect 0' $listed ($listed -eq "object`t0")
 
 # ---- 2. input bounds, asked of Adobe ------------------------------------------
 
 $undoBefore = Send-AiMessage 'undo count'
 $appearanceBefore = Send-AiMessage appearance
 $bounds = Send-AiMessage 'fd bounds' '0'
+Say ($bounds.TrimEnd())
+# In the first seconds of a fresh session, a few questions in a row can get
+# the 100 pt box Adobe gives before its effect has rendered, even after a
+# redraw -- as often with 0.1.0 as with this build (3 or so of 30, in a burst).
+# This probe runs first, so it can land there; that answer is recorded, and
+# the question asked again once the burst has passed.
+if ((Field $bounds 'from') -ne 'Adobe') {
+    Add-ProbeResult -Group 'bounds' -Case 'a first question that fell in the burst after startup' -Observed ("{0}, {1}" -f (Field $bounds 'from'), (Field $bounds 'input bounds')) -Status 'MEASURED'
+    Say ("[MEASURED] a first question that fell in the burst after startup: {0}" -f (Field $bounds 'from'))
+    Start-Sleep -Seconds 10
+    $bounds = Send-AiMessage 'fd bounds' '0'
+    Say ($bounds.TrimEnd())
+}
 $undoAfter = Send-AiMessage 'undo count'
 $appearanceAfter = Send-AiMessage appearance
-Say ($bounds.TrimEnd())
 Check 'bounds' "Adobe's own edit path answers the input bounds" 'from Adobe, [90 330 340 100]' ("{0}, {1}" -f (Field $bounds 'from'), (Field $bounds 'input bounds')) ((Field $bounds 'from') -eq 'Adobe' -and (Field $bounds 'input bounds') -eq '[90 330 340 100]')
 Check 'bounds' 'measuring leaves the appearance exactly as it was' 'identical appearance dump' $(if ($appearanceBefore -eq $appearanceAfter) { 'identical' } else { 'changed' }) ($appearanceBefore -eq $appearanceAfter)
 Check 'bounds' 'measuring leaves no undo step behind' ("past {0}" -f (Field $undoBefore 'past')) ("past {0}" -f (Field $undoAfter 'past')) ((Field $undoBefore 'past') -eq (Field $undoAfter 'past'))

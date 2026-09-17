@@ -1,0 +1,29 @@
+FreeDistort+ after 0.1.0 -- Illustrator 30.7.0 crashes when objects are rasterized by script and deleted again, 2026-09-17
+
+What was seen. Two suite runs on the same day, each in a fresh Illustrator, crashed on the first call of
+probe-persistence, the probe that follows probe-support, whose last case rasterizes a pentagon with
+document.rasterize() and gives the image a Free Distort. Both faults: exception 0xc0000374 (heap corruption),
+ntdll.dll+0x117175. The previous session's crash at the same offset came in probe-editor, run after
+probe-appearance, which also rasterizes. Windows wrote no minidump for these faults.
+
+Loop. Each round, in the probe document: FDP.clear(); FDP.raster('fx'); FDP.selectOnly('fx'); then the steps of the
+arm; then app.redraw(), FDP.clear(), and a new pentagon. FDP.raster rasterizes a pentagon at 72 ppi with
+transparency and removes the pentagon. Each arm started in a fresh Illustrator. A fault is read from the Windows
+Application log.
+
+  arm                                            plugin     rounds completed   fault
+  fd append, fd bounds, editor refresh, fd write loaded      3                  0xc0000374 ntdll.dll+0x117175, in fd bounds of round 4
+  fd append, fd write                            loaded      3                  0xc0000005 Illustrator.exe+0x2e3a5a0, in FDP.clear/FDP.raster of round 4
+  no plugin calls                                loaded      2                  0xc0000005 Illustrator.exe+0x2e3a5a0, in FDP.clear/FDP.raster of round 3
+  no plugin calls                                removed     4                  0xc0000005 Illustrator.exe+0x2e3a5a0, in FDP.clear/FDP.raster of round 5
+
+Also, for contrast: thirty rounds of the same loop with a pentagon in place of the image and fd append plus
+fd bounds as the steps, plugin loaded, completed with no fault.
+
+Reading. Rasterizing and deleting a few times in one session crashes Illustrator with FreeDistortPlus.aip not in the
+plugin folder at all, so the loop is the host's defect. The heap corruption at ntdll.dll+0x117175 was seen only with
+plugin calls, and every time after a rasterize in the same session; that fits the same defect caught at a different
+moment, and is not proven to be it. Three other third-party plugins in the plugin folder were loaded in every arm
+and never called.
+
+Consequence. run-suite.ps1 restarts Illustrator after each probe that rasterizes.

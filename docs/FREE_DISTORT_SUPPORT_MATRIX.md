@@ -17,7 +17,10 @@ Everything the editor adds is an editing capability. The document only ever stor
 | See the result on the real artwork | no: wireframe preview only | yes: Adobe's effect redraws the document when a drag is released | nothing stored | verified |
 | Precision | whole points; 1.8 pt per preview pixel for a 250 pt object | the pointer's artwork coordinates, unrounded | yes | verified |
 | Numeric corner input | no | yes: positions on Illustrator's ruler, or offsets from the undistorted corner, with a live preview; one undo step | yes | verified |
+| Undo in the corners dialog, and Reset with Alt | Alt turns Cancel into Reset | Undo puts every corner back where it is with no distortion; with Alt it reads Reset and puts back what the dialog opened with; Cancel stays Cancel | nothing stored | verified |
+| Linked edges in the corners dialog | no | yes: the other corner of the same edge takes the mirror image of each X or Y offset, so the edge narrows or widens and stays centered; remembered between dialogs | yes | verified |
 | Numbers typed as Illustrator's own fields take them: either decimal separator, units, expressions, full precision | whole points | yes | nothing stored | verified |
+| A bare number in a field is in the document's own ruler unit | points | yes: in a document measured in millimeters, 10 is 10 mm, and the arrows step 1 mm | nothing stored | verified |
 | Arrow keys move the selected corner by Illustrator's keyboard increment, Shift by ten | no | yes: click a handle to select it; one undo step per key | yes | verified |
 | The tool's icon and the About window follow Illustrator's theme | n/a | yes | nothing stored | verified |
 | One undo step per drag | one per dialog OK | yes | nothing stored | verified |
@@ -41,7 +44,11 @@ Everything the editor adds is an editing capability. The document only ever stor
 | Save and reopen | yes | yes | yes | verified |
 | Copy and paste | yes | yes | yes | verified |
 | PDF with Illustrator editing capabilities, and SVG | yes | yes, and neither file names the plugin | yes | verified |
-| Several Free Distorts on one object | each from its own Appearance entry | one at a time; which one is reported | yes | verified |
+| Several Free Distorts on one object | each from its own Appearance entry | one at a time, wherever each sits: the one in focus in the Appearance panel, or the one reported | yes | verified |
+| A Free Distort inside a fill or a stroke | yes, from its row in the Appearance panel | yes: drag, corners dialog, and arrow keys, each one undo step; Adobe draws it with the same map, on that paint alone | yes | untested |
+| A Free Distort above every fill and stroke | yes | yes | yes | verified |
+| An object with no Free Distort yet | Effect > Distort & Transform > Free Distort adds one on OK | yes: handles on the input bounds Adobe would use; the first drag, dialog OK, or arrow key adds the effect in that same undo step, and opening the editor adds nothing | yes | verified |
+| Says why when there is nothing it can edit | n/a | yes: a double-click on the tool, the menu command, or a click on the canvas explains, in an alert | nothing stored | untested |
 | Live text stays live and editable | yes | yes | yes | verified |
 | Adobe's Free Distort item and Apply Last Effect beside this command | yes | unaffected | n/a | verified |
 | Declines what it cannot show truthfully: raster images, and a source frame with no width or height | n/a | yes, with a reason | nothing stored | safe refusal |
@@ -52,7 +59,7 @@ Everything the editor adds is an editing capability. The document only ever stor
 | The live outline during a real drag, and Adobe's render on release, as seen by a person | n/a | yes | nothing stored | verified |
 | Illustrator 30.7.0 can crash or hang after a script closes and reopens documents | the same | the same: it reproduces with no third-party plugin loaded, at the offsets the probes died at (crash-ab evidence) | n/a | design limit |
 | Adobe's own rendering updates during a drag | yes, in the preview | no: Illustrator does not repaint the document inside a tool's drag loop; the outline below stands in, and Adobe's render lands on release | nothing stored | design limit |
-| A live outline during the drag of exactly where Adobe will draw every anchor and handle | n/a | yes, for any art, when Free Distort is the last effect | nothing stored | verified |
+| A live outline during the drag of exactly where Adobe will draw every anchor and handle | n/a | yes, for any art, when Free Distort's result is the whole appearance: the last effect, or inside the only fill or stroke drawn | nothing stored | verified |
 | Opens without the plugin, no warning | yes | yes | yes | verified |
 | Dialog edits after the plugin is removed, and the plugin reads them back | yes | yes | yes | verified |
 

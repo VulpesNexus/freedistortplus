@@ -190,19 +190,21 @@ std::string DistortEditor::Nudge(int dh, int dv, bool large)
         fdmath::Quad next = fTarget.quad;
         next.c[fActiveCorner] = fdmath::Add(next.c[fActiveCorner], fdmath::Make(dh * step, dv * step));
         std::string report;
-        const ASErr err = fd::Write(fTarget.art, fTarget.postIndex, fTarget.inputBounds, next, &report);
+        fd::Location at;
+        const ASErr err = WriteTarget(next, &report, &at);
         if (err)
         {
             o << "not taken: the write failed (" << err << ")";
         }
         else
         {
+            KeepWrite(at);
             sAIUndo->SetUndoTextUS(ai::UnicodeString("Undo Free Distort"), ai::UnicodeString("Redo Free Distort"));
             fTarget.quad = next;
             AIArtStyleHandle written = nullptr;
             sAIArtStyle->GetArtStyle(fTarget.art, &written);
             fTarget.styleAtMeasure = written;
-            fd::Read(fTarget.art, fTarget.postIndex, &fTarget.stored);
+            fd::Read(fTarget.art, fTarget.at, &fTarget.stored);
             ++fNudges;
             o << "moved corner " << fActiveCorner << " by " << Num(dh * step) << "," << Num(dv * step);
             Invalidate();
@@ -292,7 +294,7 @@ public:
         if (quad != nullptr && !fdmath::Near(*quad, fStart, 0.0))
         {
             std::string report;
-            if (fd::Write(fEditor.fTarget.art, fEditor.fTarget.postIndex, fEditor.fTarget.inputBounds, *quad, &report) == kNoErr)
+            if (fEditor.WriteTarget(*quad, &report, &fWrittenAt) == kNoErr)
             {
                 fWrote = true;
                 fWritten = *quad;
@@ -318,6 +320,7 @@ public:
 
     bool Wrote() const { return fWrote; }
     const fdmath::Quad& Written() const { return fWritten; }
+    const fd::Location& WrittenAt() const { return fWrittenAt; }
 
 private:
     DistortEditor& fEditor;
@@ -325,6 +328,7 @@ private:
     const AIArtStyleHandle fStartStyle;
     bool fWrote = false;
     fdmath::Quad fWritten;
+    fd::Location fWrittenAt;
 };
 
 namespace
@@ -376,28 +380,82 @@ std::wstring DistortEditor::FormatLength(double points)
     return std::wstring(u.begin(), u.end());
 }
 
+namespace
+{
+    /** The unit the expression evaluator gives its answer in, and so the unit
+        it takes a bare number in: the document's ruler unit, the way
+        Illustrator's own fields take one. */
+    ai::uint32 DocumentExpressionUnit()
+    {
+        ai::int16 ruler = kUnknownUnits;
+        if (sAIDocument == nullptr || sAIDocument->GetDocumentRulerUnits(&ruler) != kNoErr) return kAIPointUnits;
+        switch (ruler)
+        {
+            case kInchesUnits:      return kAIInchUnits;
+            case kCentimetersUnits: return kAICentimeterUnits;
+            case kPointsUnits:      return kAIPointUnits;
+            case kPicasUnits:       return kAIPicaUnits;
+            case kMillimetersUnits: return kAIMillimeterUnits;
+            case kPixelsUnits:      return kAIPixelUnits;
+            case kQUnits:           return kAIQUnits;
+            case kFeetInchesUnits:  return kAIFeetInchUnits;
+            case kMetersUnits:      return kAIMeterUnits;
+            case kYardsUnits:       return kAIYardUnits;
+            case kFeetsUnits:       return kAIFeetUnits;
+            default:                return kAIPointUnits;
+        }
+    }
+
+    bool Evaluate(const ai::UnicodeString& text, ai::uint32 unit, double limit, double* value, ai::UnicodeString* shown)
+    {
+        AIExpressionOptions options;
+        options.unit = unit;
+        options.minValue = -limit;
+        options.maxValue = limit;
+        options.oldValue = 0.0;
+        options.precision = 12;
+        ai::UnicodeString evaluated;
+        AIBoolean changed = false;
+        AIDouble result = 0.0;
+        const AIErr err = sAIUser->EvaluateExpression(text, options, evaluated, changed, result);
+        if (shown != nullptr) *shown = evaluated;
+        // "Changed" is how the evaluator says the text was not a number it
+        // could take as it stood: it fell back to the old value, or clipped.
+        if (err != kNoErr || changed) return false;
+        *value = result;
+        return true;
+    }
+}
+
 bool DistortEditor::ParseLength(const std::wstring& text, double* points, std::wstring* evaluatedText)
 {
+    // Asked in points, the evaluator took a bare "10" as 10 pt even in a
+    // document measured in millimeters, where the field beside it showed
+    // millimeters and Illustrator's own fields take 10 mm. So it is asked in
+    // the document's unit, and the answer converted with the evaluator's own
+    // length for that unit: a million points, which keeps every digit a
+    // double holds even in yards.
     const std::basic_string<ASUnicode> u(text.begin(), text.end());
-    AIExpressionOptions options;
-    options.unit = kAIPointUnits;
-    options.minValue = -1.0e7;
-    options.maxValue = 1.0e7;
-    options.oldValue = 0.0;
-    options.precision = 12;
-    ai::UnicodeString evaluated;
-    AIBoolean changed = false;
-    AIDouble value = 0.0;
-    const AIErr err = sAIUser->EvaluateExpression(ai::UnicodeString(u), options, evaluated, changed, value);
+    const ai::uint32 unit = DocumentExpressionUnit();
+    ai::UnicodeString shown;
+    double value = 0.0;
+    const bool ok = Evaluate(ai::UnicodeString(u), unit, 1.0e9, &value, &shown);
     if (evaluatedText != nullptr)
     {
-        const std::basic_string<ASUnicode> e = evaluated.as_ASUnicode();
+        const std::basic_string<ASUnicode> e = shown.as_ASUnicode();
         *evaluatedText = std::wstring(e.begin(), e.end());
     }
-    // "Changed" is how the evaluator says the text was not a number it could
-    // take as it stood: it fell back to the old value, or clipped.
-    if (err != kNoErr || changed) return false;
-    *points = value;
+    if (!ok) return false;
+    double pointsPerUnit = 1.0;
+    if (unit != kAIPointUnits)
+    {
+        double million = 0.0;
+        if (!Evaluate(ai::UnicodeString("1000000 pt"), unit, 1.0e12, &million, nullptr) || !(million > 0.0)) return false;
+        pointsPerUnit = 1.0e6 / million;
+    }
+    const double result = value * pointsPerUnit;
+    if (!(std::fabs(result) <= 1.0e7)) return false;
+    *points = result;
     return true;
 }
 
@@ -426,6 +484,7 @@ std::string DistortEditor::OpenNumeric(int corner, bool activate)
     state.focusCorner = corner >= 0 && corner <= 3 ? corner : (fActiveCorner >= 0 ? fActiveCorner : 0);
     state.offsets = ReadBoolPreference("NumericOffsets", false);
     state.preview = ReadBoolPreference("NumericPreview", true);
+    state.linked = ReadBoolPreference("NumericLinked", false);
     state.activate = activate;
     AIWindowRef appWindow = nullptr;
     if (!sAIAppContext->GetPlatformAppWindow(&appWindow)) state.owner = appWindow;
@@ -467,8 +526,9 @@ std::string DistortEditor::OpenNumeric(int corner, bool activate)
     if (ok && !fdmath::Near(state.result, state.start, 0.0))
     {
         if (!host.Wrote() || !fdmath::Near(host.Written(), state.result, 0.0)) host.Preview(&state.result);
+        if (host.Wrote()) KeepWrite(host.WrittenAt());
         sAIUndo->SetUndoTextUS(ai::UnicodeString("Undo Free Distort"), ai::UnicodeString("Redo Free Distort"));
-        fd::Read(fTarget.art, fTarget.postIndex, &fTarget.stored);
+        fd::Read(fTarget.art, fTarget.at, &fTarget.stored);
         o << "committed " << fd::Describe(state.result);
     }
     else
@@ -479,6 +539,7 @@ std::string DistortEditor::OpenNumeric(int corner, bool activate)
     }
     sAIPreference->PutBooleanPreference(kPreferencePrefix, "NumericOffsets", state.offsets);
     sAIPreference->PutBooleanPreference(kPreferencePrefix, "NumericPreview", state.preview);
+    sAIPreference->PutBooleanPreference(kPreferencePrefix, "NumericLinked", state.linked);
     fPreview.clear();
     Invalidate();
     sAIDocument->RedrawDocument();
@@ -488,13 +549,49 @@ std::string DistortEditor::OpenNumeric(int corner, bool activate)
 
 ASErr DistortEditor::EditTool()
 {
-    OpenNumeric(fActiveCorner, true);
+    // A double-click that opened nothing looked, to the person making it,
+    // exactly like a double-click Illustrator never delivered.
+    fLastExplanation.clear();
+    const std::string said = OpenNumeric(fActiveCorner, true);
+    if (said.rfind("no target: ", 0) == 0) Explain(fTarget.why);
     return kNoErr;
+}
+
+bool DistortEditor::CanEdit(std::string* why) const
+{
+    if (!fTarget.valid && why != nullptr) *why = fTarget.why;
+    return fTarget.valid;
+}
+
+std::string DistortEditor::ExplanationFor(const std::string& why)
+{
+    std::string text;
+    if (why == "nothing is selected")
+        text = "Select one object first.";
+    else if (why == "more than one object is selected")
+        text = "Select only one object. FreeDistort+ edits one object's Free Distort at a time.";
+    else
+    {
+        text = why.empty() ? std::string("There is nothing here it can edit") : why;
+        if (text[0] >= 'a' && text[0] <= 'z') text[0] = static_cast<char>(text[0] - 'a' + 'A');
+        if (text.back() != '.') text += '.';
+    }
+    return "FreeDistort+ cannot edit the selection.\n\n" + text;
+}
+
+void DistortEditor::Explain(const std::string& why)
+{
+    fLastExplanation = ExplanationFor(why);
+    // A script that turned Illustrator's alerts off must not be stopped by
+    // one; the text is kept for the bridge either way.
+    if (sASUserInteraction != nullptr && sASUserInteraction->GetInteractionAllowed() == kASInteractWithNone) return;
+    sAIUser->MessageAlert(ai::UnicodeString(fLastExplanation));
 }
 
 ASErr DistortEditor::SelectTool()
 {
     fActive = true;
+    fExplainedThisSelection = false;
     sAIAnnotator->SetAnnotatorActive(fAnnotator, true);
     Retarget(true);
     Invalidate();
@@ -512,6 +609,40 @@ ASErr DistortEditor::DeselectTool()
     sAIAnnotator->SetAnnotatorActive(fAnnotator, false);
     fTarget = Target();
     return kNoErr;
+}
+
+ASErr DistortEditor::WriteTarget(const fdmath::Quad& quad, std::string* report, fd::Location* at)
+{
+    fd::Location where = fTarget.at;
+    AIArtStyleHandle beforeAppend = nullptr;
+    if (fTarget.pending)
+    {
+        // Added in the same undo context as the write, so undoing the write
+        // takes the effect away with it and one edit is one undo step.
+        sAIArtStyle->GetArtStyle(fTarget.art, &beforeAppend);
+        const ASErr err = fd::AppendIdentity(fTarget.art, &where);
+        if (err) return err;
+        if (report) *report += "added a Free Distort as " + fd::Describe(where) + "\n";
+    }
+    const ASErr err = fd::Write(fTarget.art, where, fTarget.inputBounds, quad, report);
+    if (err && fTarget.pending)
+    {
+        // The write failed after the effect went in. Nothing may be left
+        // behind: a caller that sees the error does not undo, and would add
+        // another Free Distort on its next try.
+        if (beforeAppend != nullptr) sAIArtStyle->SetArtStyle(fTarget.art, beforeAppend);
+        else sAIUndo->UndoChanges();
+    }
+    if (!err && at != nullptr) *at = where;
+    return err;
+}
+
+void DistortEditor::KeepWrite(const fd::Location& at)
+{
+    if (!fTarget.pending) return;
+    fTarget.pending = false;
+    fTarget.at = at;
+    fTarget.instanceCount = 1;
 }
 
 bool DistortEditor::Retarget(bool measure)
@@ -548,68 +679,62 @@ bool DistortEditor::Retarget(bool measure)
         return false;
     }
 
-    std::vector<ai::int32> indices;
-    if (fd::FindAll(t.art, &indices) || indices.empty())
+    std::vector<fd::Location> found;
+    ai::int32 focus = -1;
+    if (fd::FindAll(t.art, &found, &focus))
     {
-        t.why = "the selected object has no Free Distort";
+        t.why = "the selected object's appearance could not be read";
         fTarget = t;
         return false;
     }
-    t.instanceCount = static_cast<ai::int32>(indices.size());
+    t.instanceCount = static_cast<ai::int32>(found.size());
+    // No Free Distort yet: Illustrator accepts one on any object, so the
+    // editor offers its corners anyway and adds the effect with the first
+    // edit, the way Adobe's own dialog adds it only on OK.
+    t.pending = found.empty();
 
-    // Which Free Distort. The same one as before if it is still there; else
-    // the one the Appearance panel has in focus, if that is a Free Distort;
-    // else, when there is exactly one, that one. With several and no focus
-    // there is no right answer to guess, so the last is taken and the status
-    // says so.
-    ai::int32 chosen = -1;
-    if (previous.valid && previous.art == t.art &&
-        std::find(indices.begin(), indices.end(), previous.postIndex) != indices.end())
+    if (!t.pending)
     {
-        chosen = previous.postIndex;
-        t.chosenByFocus = previous.chosenByFocus;
-    }
-    if (chosen < 0)
-    {
-        AIArtStyleHandle style = nullptr;
-        AIStyleParser parser = nullptr;
-        if (!sAIArtStyle->GetArtStyle(t.art, &style) && style &&
-            !sAIArtStyleParser->NewParser(&parser) && parser)
+        // Which Free Distort, wherever it is: on the whole object, or inside a
+        // fill or stroke. The one the Appearance panel has in focus, so that
+        // clicking another Free Distort's row while the tool is active moves
+        // the editor to it; else the same one as before if it is still there;
+        // else, when there is exactly one, that one. With several and no focus
+        // there is no right answer to guess, so the last is taken and the
+        // status says so.
+        ai::int32 chosen = -1;
+        if (focus >= 0)
         {
-            AIParserLiveEffect focus = nullptr;
-            if (!sAIArtStyleParser->ParseStyle(parser, style) &&
-                !sAIArtStyleParser->GetFocusEffect(parser, &focus) && focus)
-            {
-                for (ai::int32 index : indices)
-                {
-                    AIParserLiveEffect candidate = nullptr;
-                    if (!sAIArtStyleParser->GetNthPostEffect(parser, index, &candidate) && candidate == focus)
-                    {
-                        chosen = index;
-                        t.chosenByFocus = true;
-                    }
-                }
-            }
-            sAIArtStyleParser->DisposeParser(parser);
+            chosen = focus;
+            t.chosenByFocus = true;
         }
-    }
-    if (chosen < 0) chosen = indices.back();
-    t.postIndex = chosen;
+        else if (previous.valid && !previous.pending && previous.art == t.art)
+        {
+            for (size_t i = 0; i < found.size(); ++i)
+                if (found[i].Same(previous.at))
+                {
+                    chosen = static_cast<ai::int32>(i);
+                    t.chosenByFocus = previous.chosenByFocus;
+                }
+        }
+        if (chosen < 0) chosen = static_cast<ai::int32>(found.size()) - 1;
+        t.at = found[static_cast<size_t>(chosen)];
 
-    if (fd::Read(t.art, t.postIndex, &t.stored))
-    {
-        t.why = "the Free Distort could not be read";
-        fTarget = t;
-        return false;
-    }
+        if (fd::Read(t.art, t.at, &t.stored))
+        {
+            t.why = "the Free Distort could not be read";
+            fTarget = t;
+            return false;
+        }
 
-    // A source frame with no width or height leaves the renderer dividing by
-    // zero. Checked before Adobe's edit path is asked anything about it.
-    if (t.stored.hasSource && t.stored.hasDestination && !fdmath::HasUsableFrame(t.stored.source, 1e-6))
-    {
-        t.why = "this Free Distort's source has no width or no height, so where Adobe draws it is not defined";
-        fTarget = t;
-        return false;
+        // A source frame with no width or height leaves the renderer dividing
+        // by zero. Checked before Adobe's edit path is asked anything about it.
+        if (t.stored.hasSource && t.stored.hasDestination && !fdmath::HasUsableFrame(t.stored.source, 1e-6))
+        {
+            t.why = "this Free Distort's source has no width or no height, so where Adobe draws it is not defined";
+            fTarget = t;
+            return false;
+        }
     }
 
     fdmath::Rect geometry;
@@ -618,14 +743,25 @@ bool DistortEditor::Retarget(bool measure)
     sAIArtStyle->GetArtStyle(t.art, &style);
     t.styleAtMeasure = style;
 
-    const bool sameArt = previous.valid && previous.art == t.art && previous.postIndex == t.postIndex;
+    const bool sameArt = previous.valid && previous.art == t.art && previous.pending == t.pending &&
+                         (t.pending || previous.at.Same(t.at));
     const bool sameGeometry = sameArt &&
         geometry.left == previous.geometryAtMeasure.left && geometry.top == previous.geometryAtMeasure.top &&
         geometry.right == previous.geometryAtMeasure.right && geometry.bottom == previous.geometryAtMeasure.bottom;
 
     fdmath::Quad drawnByAdobe;
     bool haveDrawnByAdobe = false;
-    if (!measure && previous.boundsMeasured && sameGeometry && previous.styleAtMeasure == style)
+    // An object with no Free Distort is asked about one added for the
+    // question, which has to render before Adobe's edit path can answer for
+    // it; inside a tool's mouse-down Illustrator renders nothing
+    // (GetStyledArt fails there), so asking again at a mouse-down would get
+    // the placeholder box and fall back to geometric bounds -- wrong for
+    // text. Adobe's earlier answer stands while nothing it depends on has
+    // changed.
+    const bool keepPendingAnswer = measure && t.pending && previous.boundsMeasured &&
+                                   previous.boundsSource == fd::BoundsSource::kAdobe && sameGeometry &&
+                                   previous.styleAtMeasure == style;
+    if ((!measure || keepPendingAnswer) && previous.boundsMeasured && sameGeometry && previous.styleAtMeasure == style)
     {
         // Nothing the input bounds depend on has changed since Adobe was
         // asked: not the art, and not its appearance. The answer stands.
@@ -643,7 +779,7 @@ bool DistortEditor::Retarget(bool measure)
     else if (measure)
     {
         std::string report;
-        if (fd::MeasureInputBounds(t.art, t.postIndex, &t.inputBounds, &t.boundsSource, &report,
+        if (fd::MeasureInputBounds(t.art, t.pending ? nullptr : &t.at, &t.inputBounds, &t.boundsSource, &report,
                                    &drawnByAdobe, &haveDrawnByAdobe))
         {
             t.why = "the input bounds could not be measured";
@@ -680,7 +816,7 @@ bool DistortEditor::Retarget(bool measure)
         return false;
     }
 
-    if (t.stored.hasSource && t.stored.hasDestination)
+    if (!t.pending && t.stored.hasSource && t.stored.hasDestination)
     {
         // Adobe's dialog only ever stores a rectangle here. Anything else
         // came from another writer, and the renderer reads it through a frame
@@ -710,7 +846,8 @@ bool DistortEditor::Retarget(bool measure)
     }
     else
     {
-        // An empty dictionary, or one missing keys, draws the art unchanged.
+        // An empty dictionary, or one missing keys, draws the art unchanged,
+        // and so does the Free Distort a pending target does not have yet.
         t.quad = fdmath::RectQuad(t.inputBounds);
     }
 
@@ -814,20 +951,12 @@ bool DistortEditor::CapturePreview(const fdmath::Quad& quad, std::vector<Preview
     note->clear();
 
     // The styled result is Free Distort's output only when nothing comes
-    // after it in the appearance.
-    AIArtStyleHandle style = nullptr;
-    AIStyleParser parser = nullptr;
-    ai::int32 postCount = -1;
-    if (!sAIArtStyle->GetArtStyle(fTarget.art, &style) && style &&
-        !sAIArtStyleParser->NewParser(&parser) && parser)
+    // after it in the appearance. A pending target's Free Distort will be
+    // appended last, so today's styled result is exactly what it will take in.
+    std::string notWhole;
+    if (!fTarget.pending && !fd::OutputIsWholeResult(fTarget.art, fTarget.at, &notWhole))
     {
-        if (!sAIArtStyleParser->ParseStyle(parser, style))
-            postCount = sAIArtStyleParser->CountPostEffects(parser);
-        sAIArtStyleParser->DisposeParser(parser);
-    }
-    if (postCount != fTarget.postIndex + 1)
-    {
-        *note = "no preview: another effect follows this Free Distort";
+        *note = "no preview: " + notWhole;
         return false;
     }
 
@@ -1018,8 +1147,9 @@ void DistortEditor::StepDrag(fdmath::Pt pointer, Mode mode)
     // first, so the undo history ends up holding one change, and the
     // dictionary is always written from the gesture's start.
     if (fDragWrote) sAIUndo->UndoChanges();
+    fDragWrote = false;
     fLastWrite.clear();
-    const ASErr err = fd::Write(fTarget.art, fTarget.postIndex, fTarget.inputBounds, next, &fLastWrite);
+    const ASErr err = WriteTarget(next, &fLastWrite, &fDragWrittenAt);
     if (!err)
     {
         fDragWrote = true;
@@ -1029,7 +1159,7 @@ void DistortEditor::StepDrag(fdmath::Pt pointer, Mode mode)
         AIArtStyleHandle written = nullptr;
         sAIArtStyle->GetArtStyle(fTarget.art, &written);
         fTarget.styleAtMeasure = written;
-        fd::Read(fTarget.art, fTarget.postIndex, &fTarget.stored);
+        fd::Read(fTarget.art, fDragWrittenAt, &fTarget.stored);
     }
     // No redraw of the document is asked for: Illustrator does not repaint it
     // inside a tool's drag loop even when told to (see PreviewContour), and
@@ -1051,6 +1181,7 @@ void DistortEditor::EndDrag(bool commit)
     }
     if (commit && fDragWrote)
     {
+        KeepWrite(fDragWrittenAt);
         sAIUndo->SetUndoTextUS(ai::UnicodeString("Undo Free Distort"), ai::UnicodeString("Redo Free Distort"));
     }
     Invalidate();
@@ -1118,11 +1249,20 @@ ASErr DistortEditor::MouseUp(AIToolMessage* message)
         return kNoErr;
     }
     EndDrag(!fDragCanceled);
+    // A click that found nothing to edit says why, once for each selection:
+    // handles that never appear look like a tool that does not work. With
+    // nothing selected there is nothing to explain.
+    if (!fTarget.valid && !fExplainedThisSelection && fTarget.why != "nothing is selected")
+    {
+        fExplainedThisSelection = true;
+        Explain(fTarget.why);
+    }
     return kNoErr;
 }
 
 ASErr DistortEditor::Notify(AINotifierMessage* message)
 {
+    if (message->notifier == fSelectionChanged) fExplainedThisSelection = false;
     // A document closing, or another window coming forward: whatever the
     // editor held belongs to a document that is going away or going to the
     // back. Forget it without touching it -- no invalidation, no undo -- and
@@ -1305,12 +1445,21 @@ std::string DistortEditor::Status() const
     o << "tool messages\tdown " << fMouseDowns << " drag " << fMouseDrags << " up " << fMouseUps
       << " last hit " << fLastHitCorner << " at " << Num(fLastCursor.h) << "," << Num(fLastCursor.v) << "\n";
     o << "target\t" << (fTarget.valid ? "valid" : "none") << "\n";
+    if (!fLastExplanation.empty())
+    {
+        std::string oneLine = fLastExplanation;
+        std::replace(oneLine.begin(), oneLine.end(), '\n', ' ');
+        o << "last explanation\t" << oneLine << "\n";
+    }
+    if (!fLastNumeric.empty()) o << "last numeric\t" << fLastNumeric << "\n";
     if (!fTarget.valid)
     {
         o << "why\t" << fTarget.why << "\n";
         return o.str();
     }
-    o << "post-effect\t" << fTarget.postIndex << "\n";
+    o << "location\t" << (fTarget.pending ? std::string("none yet") : fd::LocationText(fTarget.at)) << "\n";
+    o << "where\t" << (fTarget.pending ? std::string("no Free Distort yet: the first edit adds one") : fd::Describe(fTarget.at)) << "\n";
+    if (!fTarget.pending && fTarget.at.kind == fd::Location::Kind::kPost) o << "post-effect\t" << fTarget.at.index << "\n";
     o << "instances\t" << fTarget.instanceCount << "\n";
     o << "chosen by focus\t" << (fTarget.chosenByFocus ? "yes" : "no") << "\n";
     o << "stored\t" << fd::Describe(fTarget.stored) << "\n";
@@ -1329,7 +1478,6 @@ std::string DistortEditor::Status() const
     o << "active corner\t" << fActiveCorner << "\n";
     o << "keyboard increment\t" << Num(KeyboardIncrement()) << "\n";
     o << "nudges\t" << fNudges << (fLastNudge.empty() ? "" : ", last: " + fLastNudge) << "\n";
-    if (!fLastNumeric.empty()) o << "last numeric\t" << fLastNumeric << "\n";
     if (!fLastSnap.empty()) o << "last snap\t" << fLastSnap << "\n";
     AIDocumentViewHandle firstView = nullptr;
     const bool haveView = !sAIDocumentView->GetNthDocumentView(0, &firstView) && firstView != nullptr;

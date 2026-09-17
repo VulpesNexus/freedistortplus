@@ -8,7 +8,8 @@
     ASCII temp folder (the compiler must not see the workspace path's non-ASCII
     characters). The window is captured with PrintWindow, so nothing takes the
     mouse or keyboard, but each window does appear on the desktop for a few
-    seconds. Writes docs/evidence/about-dark.png and corner-dialog-dark.png.
+    seconds. Writes docs/evidence/about-dark.png, corner-dialog-dark.png, and
+    corner-dialog-linked-dark.png.
 #>
 [CmdletBinding()]
 param()
@@ -100,4 +101,5 @@ foreach ($f in 'plugin\Source\CornerDialog.cpp', 'plugin\Source\CornerDialog.h',
 [IO.File]::WriteAllText((Join-Path $work 'harness.rc'), "1 24 `"harness.manifest`"`r`n", (New-Object Text.ASCIIEncoding))
 Invoke-Compiler $work @('/nologo', '/fo', 'harness.res', 'harness.rc') @('/nologo', '/EHsc', '/W4', '/WX', '/std:c++17', '/DUNICODE', '/D_UNICODE', '/DWIN_ENV', 'main.cpp', 'CornerDialog.cpp', 'harness.res', '/Fe:CornerHarness.exe', '/link', '/SUBSYSTEM:WINDOWS', 'user32.lib', 'gdi32.lib', 'comctl32.lib')
 Save-WindowCapture (Join-Path $work 'CornerHarness.exe') '/dark /exit4000' (Join-Path $evidence 'corner-dialog-dark.png')
+Save-WindowCapture (Join-Path $work 'CornerHarness.exe') '/dark /linked /exit4000' (Join-Path $evidence 'corner-dialog-linked-dark.png')
 [IO.Directory]::Delete($work, $true)

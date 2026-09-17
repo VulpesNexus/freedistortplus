@@ -37,7 +37,7 @@ function Field([string] $text, [string] $name) {
     return ''
 }
 function Quads { ((Send-AiMessage 'fd read' '0') -replace '^entries \d+ ', '').Trim() }
-function Count-FreeDistort { $l = (Send-AiMessage 'fd list').Trim(); if ($l -eq 'object') { 0 } else { ($l -split "`t").Count - 1 } }
+function Count-FreeDistort { $l = ((Send-AiMessage 'fd list') -split "`r?`n")[0].Trim();if ($l -eq 'object') { 0 } else { ($l -split "`t").Count - 1 } }
 
 Start-ProbeResults -Probe 'persistence'
 Say ('FreeDistort+ -- persistence and cost, {0}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm'))
@@ -75,7 +75,7 @@ Invoke-Fdp 'FDP.clear(); FDP.pentagon("first"); FDP.pentagon("second", 300, 0); 
 Send-AiMessage 'tool select' 'Adobe Select Tool' | Out-Null
 Invoke-AiScript 'app.executeMenuCommand("VulpesNexus FreeDistort+"); "invoked";' | Out-Null
 $status = Send-AiMessage 'editor status'
-Check 'menu' 'the command, invoked by its command string, adds Free Distort and selects the editor' 'active, target valid' ("{0}, {1}" -f (Field $status 'active'), (Field $status 'target')) ((Field $status 'active') -eq 'yes' -and (Field $status 'target') -eq 'valid')
+Check 'menu' 'the command, invoked by its command string, selects the editor on the object, which gets its Free Distort with the first edit' 'active, target valid, none yet' ("{0}, {1}, {2}" -f (Field $status 'active'), (Field $status 'target'), (Field $status 'location')) ((Field $status 'active') -eq 'yes' -and (Field $status 'target') -eq 'valid' -and (Field $status 'location') -eq 'none yet')
 
 Invoke-Fdp 'FDP.selectOnly("second");' | Out-Null
 $before = Count-FreeDistort
