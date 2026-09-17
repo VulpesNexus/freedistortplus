@@ -75,6 +75,10 @@ Check 'deleted' 'after its object is deleted the editor holds no target and a dr
 Fresh
 Send-AiMessage 'editor drag' '1|free|-1|400,340' | Out-Null
 Send-AiMessage 'remove effect' '0' | Out-Null
+# Illustrator tells the editor about the change after the call that made it
+# returns, sometimes only once another call has run; the deletion above
+# redraws in its own call for the same reason.
+Invoke-AiScript 'app.redraw(); "drawn";' | Out-Null
 $status = Send-AiMessage 'editor status'
 $drag = Send-AiMessage 'editor drag' '1|free|-1|420,360'
 $listed = ((Send-AiMessage 'fd list') -split "`r?`n")[0] -replace "`t", ' '
