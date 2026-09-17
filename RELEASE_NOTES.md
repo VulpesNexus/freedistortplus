@@ -1,6 +1,6 @@
 # Release notes
 
-## Unreleased
+## 0.2.0
 
 - **Every place Illustrator accepts a *Free Distort*.** The editor finds and edits one inside a fill or a stroke, and one above every fill and stroke, as well as one on the whole object. With several, it edits the one selected in the *Appearance* panel, and follows a click on another one's row while the tool is active. Before, an object whose *Free Distort* sat inside its fill showed no handles, and a double-click on the tool did nothing, without saying why.
 - **Objects with no *Free Distort* yet.** The handles appear on the input bounds Adobe's effect would use, and the first drag, dialog *OK*, or arrow key adds the effect in that same undo step. Opening the editor, from the tool or the menu command, no longer adds anything by itself.

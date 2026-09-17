@@ -20,7 +20,7 @@ By double-clicking on the tool, you get access to a numerical editor for precise
 **Do not double-click *FreeDistortPlus.aip*.** It is a plugin, not a document; double-clicking it makes Illustrator try to open it as artwork and answer that the file format is unknown.
 
 1. Quit Illustrator. It reads its plugin folders only at startup, and holds a loaded plugin open.
-2. Download *FreeDistortPlus-0.1.0.zip* from the [latest release](../../releases/latest) and put *FreeDistortPlus.aip* in the shared plugin folder for Illustrator 2026, *%LOCALAPPDATA%\Adobe Illustrator Plug-ins\30*, creating it if it is not there. Other plugins live there too; do not make a folder of its own.
+2. Download *FreeDistortPlus-0.2.0.zip* from the [latest release](../../releases/latest) and put *FreeDistortPlus.aip* in the shared plugin folder for Illustrator 2026, *%LOCALAPPDATA%\Adobe Illustrator Plug-ins\30*, creating it if it is not there. Other plugins live there too; do not make a folder of its own.
 3. If you have not already, point *Edit > Preferences > Plug-ins & Scratch Disks > Additional Plug-ins Folder* at that folder once, then restart Illustrator.
 
 No administrator rights are needed. Install only one copy: the same file name in both Illustrator's own *Plug-ins* folder and the additional folder makes Illustrator ignore the additional folder entirely. To uninstall, quit Illustrator and delete the *.aip*. *INSTALL.txt* in the archive says all of this in full.
