@@ -79,20 +79,20 @@ idx	name	title	version	inputPrefs	styleFlags
 75	Adobe Round Corners	Round Corners	1.0	0x87	0x420001
 76	Adobe Roughen	Roughen	1.0	0x7	0x820001
 77	Adobe Punk and Bloat	Pucker & Bloat	1.0	0x7	0x800001
-78	Adobe Drop Shadow	Drop Shadow	1.0	0x2ffff	0x960002
-79	Adobe Outer Glow	Outer Glow	1.0	0x2ffff	0x960002
-80	Adobe Inner Glow	Inner Glow	1.0	0x2ffff	0x960002
-81	Adobe Free Distort	Free Distort	1.0	0x87	0x2
-82	Adobe Add Arrowheads	Add Arrowheads	1.0	0x20007	0x2
-83	Adobe Stroke Offset	Stroke Offset Live Effect	1.0	0x20006	0x800003
-84	Adobe Twirl	Twist	1.0	0x7	0x800001
-85	Adobe Scribble Fill	Scribble	1.0	0x7	0x420002
-86	Adobe PSL Gaussian Blur	Gaussian Blur	1.0	0x0	0x820002
-87	PSAdapter_plugin_GblR	Legacy Gaussian Blur	1.0	0x0	0x20002
-88	Adobe Fuzzy Mask	Feather	1.0	0x2ffff	0x60002
-89	Adobe Outline Stroke	Outline Stroke	1.0	0x20007	0x800002
-90	Adobe Offset Path	Offset Path	1.0	0x20007	0x820001
-91	Adobe Rasterize	Rasterize	1.0	0x2ffff	0xc60002
-92	Adobe SVG Filter Effect	SVG Filter	1.0	0x2fdff	0xe0002
-93	Adobe Deform	Warp	1.0	0xffff	0x810001
-94	Adobe Transform	Transform	1.0	0x1d47	0x820002
+78	Adobe Add Arrowheads	Add Arrowheads	1.0	0x20007	0x2
+79	Adobe Twirl	Twist	1.0	0x7	0x800001
+80	Adobe Scribble Fill	Scribble	1.0	0x7	0x420002
+81	Adobe Fuzzy Mask	Feather	1.0	0x2ffff	0x60002
+82	Adobe Transform	Transform	1.0	0x1d47	0x820002
+83	Adobe Rasterize	Rasterize	1.0	0x2ffff	0xc60002
+84	Adobe SVG Filter Effect	SVG Filter	1.0	0x2fdff	0xe0002
+85	Adobe Outline Stroke	Outline Stroke	1.0	0x20007	0x800002
+86	Adobe Offset Path	Offset Path	1.0	0x20007	0x820001
+87	Adobe Stroke Offset	Stroke Offset Live Effect	1.0	0x20006	0x800003
+88	Adobe Deform	Warp	1.0	0xffff	0x810001
+89	Adobe Drop Shadow	Drop Shadow	1.0	0x2ffff	0x960002
+90	Adobe Outer Glow	Outer Glow	1.0	0x2ffff	0x960002
+91	Adobe Inner Glow	Inner Glow	1.0	0x2ffff	0x960002
+92	Adobe PSL Gaussian Blur	Gaussian Blur	1.0	0x0	0x820002
+93	PSAdapter_plugin_GblR	Legacy Gaussian Blur	1.0	0x0	0x20002
+94	Adobe Free Distort	Free Distort	1.0	0x87	0x2

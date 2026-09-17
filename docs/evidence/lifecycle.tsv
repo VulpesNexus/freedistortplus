@@ -7,5 +7,5 @@ lifecycle	undo	...and after Undo, Undo, Redo	(80,340 400,340 90,100 340,100)	(80
 lifecycle	close	closing the editor's document leaves it with no target, and Illustrator running	target none	target none	PASS
 lifecycle	close	...and in the document opened next, the editor edits normally	(90,330 410,350 90,100 340,100)	(90,330 410,350 90,100 340,100)	PASS
 lifecycle	stress	60 cycles of open, canceled drag, committed drag, preview, undo and redo, select, measure, and tool switch complete with Illustrator alive	alive	alive	PASS
-lifecycle	stress	...without GDI or USER objects growing	GDI 570, USER 1459 at the start and 570, 1459 after 20 cycles; at most 20 more at the end	GDI 570, USER 1455	PASS
-lifecycle	stress	handles and private memory before and after		handles 2808 -> 2816; private 2724 MB -> 2728 MB	MEASURED
+lifecycle	stress	...without GDI or USER objects growing	GDI 591, USER 1485 at the start and 591, 1485 after 20 cycles; at most 20 more at the end	GDI 591, USER 1474	PASS
+lifecycle	stress	handles and private memory before and after		handles 2982 -> 2937; private 3015 MB -> 2770 MB	MEASURED

@@ -1,0 +1,4 @@
+FreeDistort+ -- checks made by hand at Illustrator: Free Distort wherever it is accepted, and explanations, 2026-09-17 21:31
+[PASS] with two objects selected, a double-click on the tool icon shows an alert saying why nothing opened: reported yes
+[PASS] with two objects selected, a click on the canvas with the tool explains once, and the next click does not: reported yes
+[PASS] a Free Distort put inside a fill from the Appearance panel shows handles and follows a real drag: reported yes

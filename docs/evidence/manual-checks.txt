@@ -1,9 +1,11 @@
-FreeDistort+ -- checks made by hand at Illustrator, read over COM, 2026-09-15 00:14
+FreeDistort+ -- checks made by hand at Illustrator, read over COM, 2026-09-17 21:28
 [PASS] the tool icon matches the other tools on the dark interface: reported yes
 [PASS] a double-click on the tool icon opens the corners dialog: reported yes
 [PASS] Help > About VulpesNexus Plug-ins > FreeDistort+ opens the templated About window: reported yes
 [PASS] the plugin's keyboard increment is the one Illustrator's preferences show: plugin reads 0.0028 pt
-[PASS] a real click on a handle selects that corner without moving it: down 1 drag 2 up 1 last hit 1 at 399.5,360; active corner 1
+[PASS] a real click on a handle selects that corner without moving it: down 1 drag 0 up 1 last hit 1 at 398.857142857,360.857142857; active corner 1
 [PASS] Right three times and Shift+Right once move the selected corner by 3 + 10 increments: (90,330 400.0364,360 90,100 340,100)
 [PASS] ...one undo step per key press: past 4
 [PASS] ...and Illustrator does not also nudge the art: 90,330,340,100
+Note: the About window opened and drew as it should. Windows drew a square-cornered shadow behind it, offset from its rounded corners; the same shadow showed on every plugin's About window in that Illustrator, Subgroup 1.0.4's included, whose binary did not change, and it survived a restart of Illustrator and a graphics driver reset. Outside Illustrator the same window casts a rounded shadow.
+Later in the same Illustrator session, after a graphics driver reset and with no change to any plugin, the About windows' shadows drew rounded again.

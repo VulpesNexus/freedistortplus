@@ -1,0 +1,4 @@
+probe	group	case	expected	observed	status
+manual-appearance	by hand	with two objects selected, a double-click on the tool icon shows an alert saying why nothing opened	yes, as reported by the person	reported: yes	PASS
+manual-appearance	by hand	with two objects selected, a click on the canvas with the tool explains once, and the next click does not	yes, as reported by the person	reported: yes	PASS
+manual-appearance	by hand	a Free Distort put inside a fill from the Appearance panel shows handles and follows a real drag	yes, as reported by the person	reported: yes	PASS

@@ -1,4 +1,4 @@
-FreeDistort+ -- editing loop, 2026-09-17 16:24
+FreeDistort+ -- editing loop, 2026-09-17 20:08
 Editor selected.
 active	yes
 tool messages	down 0 drag 0 up 0 last hit -2 at 0,0
@@ -9,8 +9,8 @@ instances	0
 chosen by focus	no
 stored	entries 0 src (absent) dst (absent)
 input bounds	[90 330 340 100]
-bounds from	Adobe
-measure report	added a Free Distort to ask about; silent edit returned 0; Adobe chose source [90 330 340 100]; UndoChanges returned 0 and restored the original style; 
+bounds from	geometry
+measure report	geometric bounds, without asking Adobe: paths only, and no other live effect: Adobe's answer is their geometric bounds
 quad	(90,330 340,330 90,100 340,100)
 source	rectangle
 quad from	the formula
@@ -20,7 +20,7 @@ keyboard increment	0.0028
 nudges	0
 smart guides	on
 preview source	preview of 1 paths, 5 segments
-[PASS] the command selects the editor on an object with no Free Distort, with bounds from Adobe, and adds nothing until the first edit: yes, valid, none yet, bounds from Adobe, object
+[PASS] the command selects the editor on an object with no Free Distort, with the bounds Adobe gives, taken from the path's geometry without asking, and adds nothing until the first edit: yes, valid, none yet, bounds from geometry [90 330 340 100], object
 [PASS] its handles sit on the input bounds: (90,330 340,330 90,100 340,100)
 begin corner 2 mode free start (90,330 340,330 90,100 340,100)
 write post-effect 0: source [90 330 340 100] destination (90,330 340,330 60,70 340,100) (dictionary refs with probe 3, released ours, style replaced, result 0)
@@ -49,4 +49,6 @@ end quad (70,350 340,330 90,100 340,100)
 [PASS] a drag edits only the Free Distort the editor chose: entries 0 src (absent) dst (absent)
 [PASS] an effect whose source is not a rectangle is edited, from where Adobe's commit says it draws: valid, not a rectangle, Adobe's commit, formula against Adobe 0
 [PASS] its first drag writes the source as the input bounds, as Adobe's own OK does: entries 16 src (90,330 340,330 90,100 340,100) dst (70,350 400,330 70,100 340,100)
-[PASS] an effect whose source frame has no width is not edited, and the status says why: this Free Distort's source has no width or no height, so where Adobe draws it is not defined
+[PASS] an effect whose source frame has no width is not edited, and the status says why: this Free Distort's stored source has no width or no height, which the formula cannot read
+[PASS] ...and the alert says how to repair it: OK in Adobe's own dialog: FreeDistort+ cannot edit this Free Distort, because its stored source has no width or height. Double-click it in the Appearance panel and click OK to repair it.
+[PASS] ...and OK in Adobe's dialog does repair it: the source becomes the input bounds, the drawing stays where it was, and the editor takes it: drawn 90,330,340,100;90,330,965,100; entries 17 src (90,330 340,330 90,100 340,100) dst (90,330 965,330 90,100 965,100); target valid

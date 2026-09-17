@@ -1,12 +1,12 @@
-FreeDistort+ -- the built artifact, 2026-09-17 16:47
+FreeDistort+ -- the built artifact, 2026-09-17 20:06
 Toolchain: MSVC 14.44.35207; Adobe Illustrator 2026 SDK
-Commit:    aad00fa64400b0e3ab50c63949d45d7d6cf76bfd
+Commit:    f136c464a2fec9d31a6968d83853d853235aae83
 [PASS] Debug builds with no warnings and no errors: 0 warnings, 0 errors
 [PASS] Release builds with no warnings and no errors: 0 warnings, 0 errors
 [PASS] the Release build produced a plugin: build\Release\FreeDistortPlus.aip
 File version: 0.2.0; product FreeDistort+; company VulpesNexus
-Size:         257536 bytes
-SHA-256:      22C50E64E5C5C3080E2D17A0D77A6B7E47F1FA6378FA106D570BDD5C999E7084
+Size:         279552 bytes
+SHA-256:      5899E1F9123C82DEB7C0BF6AD0482435C94B2A9DD01D11E278AA27423F0FBEC3
 [PASS] the binary does not claim Adobe as its publisher: CompanyName is VulpesNexus
 [PASS] the binary names its own product: ProductName is FreeDistort+
 [PASS] the binary carries a release version, with no development suffix: FileVersion is 0.2.0
@@ -16,7 +16,7 @@ SHA-256:      22C50E64E5C5C3080E2D17A0D77A6B7E47F1FA6378FA106D570BDD5C999E7084
 [PASS] the entry point Illustrator looks for is present: PluginMain
 [PASS] the effect it edits is named as Illustrator registers it: Adobe Free Distort
 [PASS] the tool carries the publisher prefix: VulpesNexus FreeDistort+ Tool
-Depends on: COMCTL32.dll, USER32.dll, GDI32.dll, KERNEL32.dll, SHELL32.dll, MSVCP140.dll, VCRUNTIME140.dll, VCRUNTIME140_1.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-time-l1-1-0.dll
+Depends on: COMCTL32.dll, USER32.dll, GDI32.dll, KERNEL32.dll, SHELL32.dll, MSVCP140.dll, SHLWAPI.dll, VCRUNTIME140.dll, VCRUNTIME140_1.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-time-l1-1-0.dll
 [PASS] nothing is linked but Windows and the C runtime: no SDK, developer, or test-harness DLL is named
 [PASS] the C runtime it needs is one Illustrator already needs: Illustrator.exe names the same MSVCP140.dll, VCRUNTIME140.dll, VCRUNTIME140_1.dll
 [PASS] the working tree was clean when it was built: 0 uncommitted change(s)

@@ -45,10 +45,10 @@ Everything the editor adds is an editing capability. The document only ever stor
 | Copy and paste | yes | yes | yes | verified |
 | PDF with Illustrator editing capabilities, and SVG | yes | yes, and neither file names the plugin | yes | verified |
 | Several Free Distorts on one object | each from its own Appearance entry | one at a time, wherever each sits: the one in focus in the Appearance panel, or the one reported | yes | verified |
-| A Free Distort inside a fill or a stroke | yes, from its row in the Appearance panel | yes: drag, corners dialog, and arrow keys, each one undo step; Adobe draws it with the same map, on that paint alone | yes | untested |
+| A Free Distort inside a fill or a stroke | yes, from its row in the Appearance panel | yes: drag, corners dialog, and arrow keys, each one undo step; Adobe draws it with the same map, on that paint alone | yes | verified |
 | A Free Distort above every fill and stroke | yes | yes | yes | verified |
 | An object with no Free Distort yet | Effect > Distort & Transform > Free Distort adds one on OK | yes: handles on the input bounds Adobe would use; the first drag, dialog OK, or arrow key adds the effect in that same undo step, and opening the editor adds nothing | yes | verified |
-| Says why when there is nothing it can edit | n/a | yes: a double-click on the tool, the menu command, or a click on the canvas explains, in an alert | nothing stored | untested |
+| Says why when there is nothing it can edit | n/a | yes: a double-click on the tool, the menu command, or a click on the canvas explains, in an alert | nothing stored | verified |
 | Live text stays live and editable | yes | yes | yes | verified |
 | Adobe's Free Distort item and Apply Last Effect beside this command | yes | unaffected | n/a | verified |
 | Declines what it cannot show truthfully: raster images, and a source frame with no width or height | n/a | yes, with a reason | nothing stored | safe refusal |

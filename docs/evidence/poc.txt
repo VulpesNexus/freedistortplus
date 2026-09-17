@@ -1,8 +1,14 @@
-FreeDistort+ -- proof of concept, 2026-09-17 16:38
-FreeDistort+ 0.1.0 | plugin	FreeDistortPlus | decimal point	0.25 | 
+FreeDistort+ -- proof of concept, 2026-09-17 20:07
+FreeDistort+ 0.2.0 | plugin	FreeDistortPlus | decimal point	0.25 | 
 [PASS] the plugin adds an Adobe Free Distort to the selected object: result	0 index	0 
-[PASS] the effect is registered by Adobe, with the title the Appearance panel shows: 81	Adobe Free Distort	Free Distort	1.0	0x87	0x2
+[PASS] the effect is registered by Adobe, with the title the Appearance panel shows: 94	Adobe Free Distort	Free Distort	1.0	0x87	0x2
 [PASS] the plugin finds it again by name: object	0
+result	0
+input bounds	[90 330 340 100]
+from	geometric
+geometric bounds	[90 330 340 100]
+report	silent edit returned 0; Adobe chose source [0 100 100 0]; UndoChanges returned 0 and did not restore it, so the style was set back directly (result 0); that is the box Adobe reports before its effect has rendered; redrawing and asking again; silent edit returned 0; Adobe chose source [0 100 100 0]; UndoChanges returned 0 and did not restore it, so the style was set back directly (result 0); the same box again; fell back to geometric bounds [90 330 340 100];
+[MEASURED] a first question that fell in the burst after startup: geometric
 result	0
 input bounds	[90 330 340 100]
 from	Adobe
@@ -10,7 +16,7 @@ geometric bounds	[90 330 340 100]
 report	silent edit returned 0; Adobe chose source [90 330 340 100]; UndoChanges returned 0 and restored the original style;
 [PASS] Adobe's own edit path answers the input bounds: Adobe, [90 330 340 100]
 [PASS] measuring leaves the appearance exactly as it was: identical
-[PASS] measuring leaves no undo step behind: past 2
+[PASS] measuring leaves no undo step behind: past 4
 silent edit returned 0; Adobe chose source [90 330 340 100]; UndoChanges returned 0 and restored the original style; 
 write post-effect 0: source [90 330 340 100] destination (90,330 400,330 90,100 340,100) (dictionary refs with probe 3, released ours, style replaced, result 0)
 result	0

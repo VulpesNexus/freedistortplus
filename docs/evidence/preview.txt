@@ -1,8 +1,8 @@
-FreeDistort+ -- the live drag preview, 2026-09-17 16:13
-preview of 1 paths, 30 segments (captured before the drag)
+FreeDistort+ -- the live drag preview, 2026-09-17 20:08
+preview of 1 paths, 30 segments, kept from the last drag (captured before the drag)
 quad (100,300 450,290 60,70 400,100)
-[PASS] a drag opens with a preview of the art: open, corner 2; preview of 1 paths, 30 segments (captured before the drag)
-capture: captured 367x190, PrintWindow True
+[PASS] a drag opens with a preview of the art: open, corner 2; preview of 1 paths, 30 segments, kept from the last drag (captured before the drag)
+capture: captured 1852x1291, PrintWindow True
 closed; quad (100,300 450,290 60,70 400,100)
 [PASS] every previewed anchor and handle is where Adobe draws it after release: 90 points previewed, 90 rendered, worst deviation 0 pt
 active	yes
@@ -16,13 +16,13 @@ chosen by focus	yes
 stored	entries 16 src (90,320 420,280 130,90 380,120) dst (130,350 450,290 70,80 370,130)
 input bounds	[100 300 400 100]
 bounds from	Adobe
-measure report	silent edit returned 0; Adobe chose source [100 300 400 100]; UndoChanges returned 0 and restored the original style; 
+measure report	asked Adobe, because the stored source is not a rectangle, and Adobe's commit is where it draws: silent edit returned 0; Adobe chose source [100 300 400 100]; UndoChanges returned 0 and restored the original style; 
 quad	(140.316205534,332.042160738 433.438735178,307.588932806 35.0197628458,93.3069828722 377.575757576,119.657444005)
 source	not a rectangle
 quad from	Adobe's commit
 formula against Adobe	1.13686837722e-13
 drag	none
-last preview	preview of 1 paths, 30 segments (captured before the drag)
+last preview	preview of 1 paths, 30 segments, kept from the last drag (captured before the drag)
 active corner	-1
 keyboard increment	0.0028
 nudges	0
@@ -39,3 +39,7 @@ quad (125.47265625,388.627929688 323.470214844,388.627929688 125.47265625,338.94
 closed; quad (125.47265625,388.627929688 323.470214844,388.627929688 125.47265625,338.943359375 363.470214844,308.943359375)
 [PASS] the preview of live text matches the glyph outlines Adobe draws after release: 267 points previewed, 267 rendered, worst nearest distance 1E-09 pt
 [PASS] the text is still live text afterwards: TextFrame|Distort
+preview of 1 paths, 5 segments, kept from the last drag (captured before the drag)
+quad (90,330 300,360 90,100 340,100)
+closed; quad (90,330 300,360 90,100 340,100)
+[PASS] after a corner is dropped on another corner, the next drag still has its outline, kept from the drag before, and it is where Adobe draws after release: (90,330 90,330 90,100 340,100); preview of 1 paths, 5 segments, kept from the last drag (captured before the drag); 15 points, worst deviation 0 pt
