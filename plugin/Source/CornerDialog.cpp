@@ -364,27 +364,40 @@ namespace
         return windows == std::wstring::npos ? std::wstring() : path.substr(0, windows);
     }
 
-    /** The copy of Adobe Clean, Illustrator's interface typeface, added for
-        this process only; empty while none is. */
-    std::wstring gHostFont;
+    /** Adobe Clean UX, added for this process only; null while it is not. */
+    HANDLE gHostFont = nullptr;
 
-    /** Illustrator's own interface typeface, Adobe Clean, from the copy in its
-        install, at the size its dialogs use: 13 pixels at 96 dots per inch,
-        measured against the text of Adobe's Free Distort dialog. The system's
-        message font when that copy is not there. */
+    /** Illustrator's own interface typeface, Adobe Clean UX: the hinted cut of
+        Adobe Clean that Illustrator carries in its dvaui.dll, read from the
+        module Illustrator has loaded, or from the install's copy outside
+        Illustrator. The plain Adobe Clean file in the install renders thin and
+        gray through GDI at this size. At the size Illustrator's dialogs use:
+        13 pixels at 96 dots per inch, whose capitals are as tall as the text
+        of Adobe's Free Distort dialog. The system's message font when the
+        typeface cannot be read. */
     HFONT MakeUiFont(int dpi, const std::wstring& supportFiles)
     {
-        const std::wstring folder = SupportFiles(supportFiles);
-        if (gHostFont.empty() && !folder.empty())
+        if (gHostFont == nullptr)
         {
-            const std::wstring file = folder + L"\\Required\\UxpResources\\AdobeCleanUX\\AdobeClean-Regular.ttf";
-            if (AddFontResourceExW(file.c_str(), FR_PRIVATE, nullptr) > 0) gHostFont = file;
+            HMODULE module = GetModuleHandleW(L"dvaui.dll");
+            const std::wstring folder = module == nullptr ? SupportFiles(supportFiles) : std::wstring();
+            // Outside Illustrator the file stays open for the life of the
+            // process, which is a test harness's.
+            if (module == nullptr && !folder.empty())
+                module = LoadLibraryExW((folder + L"\\Contents\\Windows\\dvaui.dll").c_str(), nullptr,
+                                        LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE);
+            const HRSRC found = module != nullptr ? FindResourceW(module, L"ADOBECLEANUX-REGULAR", L"TTF") : nullptr;
+            const HGLOBAL loaded = found != nullptr ? LoadResource(module, found) : nullptr;
+            const void* bytes = loaded != nullptr ? LockResource(loaded) : nullptr;
+            DWORD fonts = 0;
+            if (bytes != nullptr)
+                gHostFont = AddFontMemResourceEx(const_cast<void*>(bytes), SizeofResource(module, found), nullptr, &fonts);
         }
-        if (!gHostFont.empty())
+        if (gHostFont != nullptr)
         {
             LOGFONTW clean;
             ZeroMemory(&clean, sizeof(clean));
-            wcscpy_s(clean.lfFaceName, L"Adobe Clean");
+            wcscpy_s(clean.lfFaceName, L"Adobe Clean UX");
             clean.lfHeight = -MulDiv(13, dpi, 96);
             clean.lfCharSet = DEFAULT_CHARSET;
             clean.lfQuality = CLEARTYPE_QUALITY;
@@ -399,7 +412,7 @@ namespace
                 SelectObject(screen, old);
             }
             if (screen != nullptr) ReleaseDC(nullptr, screen);
-            if (made != nullptr && wcscmp(face, L"Adobe Clean") == 0) return made;
+            if (made != nullptr && wcscmp(face, L"Adobe Clean UX") == 0) return made;
             if (made != nullptr) DeleteObject(made);
         }
 
@@ -1148,10 +1161,10 @@ bool RunCornerDialog(CornerDialogHost& host, CornerDialogState& state)
 
 void ShutdownCornerDialog()
 {
-    if (!gHostFont.empty())
+    if (gHostFont != nullptr)
     {
-        RemoveFontResourceExW(gHostFont.c_str(), FR_PRIVATE, nullptr);
-        gHostFont.clear();
+        RemoveFontMemResourceEx(gHostFont);
+        gHostFont = nullptr;
     }
     if (!gClassRegistered) return;
     UnregisterClassW(kClassName, gClassInstance);
