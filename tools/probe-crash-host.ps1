@@ -20,7 +20,9 @@
     The plugin folder is put back as it was, whatever happens: arm "removed"
     takes FreeDistortPlus.aip out, and arm "bare" takes out every .aip in the
     folder. Needs Illustrator's Additional Plug-ins Folder set, and nobody else
-    using Illustrator. Writes docs/evidence/crash-host.txt.
+    using Illustrator. Writes docs/evidence/history/crash-host-<date>.txt: it
+    measures Illustrator with no call to this plugin, so it describes no
+    build of it.
 #>
 [CmdletBinding()]
 param(
@@ -140,4 +142,4 @@ finally {
     Start-Ai | Out-Null
 }
 foreach ($arm in $Arms) { if ($tally.ContainsKey($arm)) { Say ("{0}: {1} crashed of {2}" -f $arm, $tally[$arm][1], $tally[$arm][0]) } }
-Save-ProbeTranscript -Path (Join-Path $repo 'docs\evidence\crash-host.txt') -Lines $log
+Save-ProbeTranscript -Path (Join-Path $repo ('docs\evidence\history\crash-host-{0}.txt' -f (Get-Date -Format 'yyyy-MM-dd'))) -Lines $log

@@ -126,6 +126,31 @@ function Restart-Ai {
     Start-Ai
 }
 
+function Set-FdpDialogPreferences {
+    <#
+    .SYNOPSIS
+        Puts the corners dialog's remembered settings where the probes expect
+        them -- positions, preview on, edges unlinked -- and returns what they
+        were, for Restore-FdpDialogPreferences.
+    .DESCRIPTION
+        The dialog keeps these in Illustrator's preferences, whoever set them
+        last. A person who left Link edges on made every probe after it fail,
+        each typed value landing on two corners. They are set through the
+        plugin: app.preferences does not reach a plugin's preferences, and
+        answers true even for a key that does not exist.
+    #>
+    [CmdletBinding()]
+    param()
+    return [string] (Send-AiMessage 'editor dialog settings' 'offsets=0,preview=1,linked=0')
+}
+
+function Restore-FdpDialogPreferences {
+    [CmdletBinding()]
+    param([string] $Saved)
+    $pairs = foreach ($line in ($Saved -split "`r?`n")) { if ($line -match '^(offsets|preview|linked)\t([01])$') { '{0}={1}' -f $Matches[1], $Matches[2] } }
+    if ($pairs) { Send-AiMessage 'editor dialog settings' ($pairs -join ',') | Out-Null }
+}
+
 function Initialize-AiSession {
     <#
     .SYNOPSIS

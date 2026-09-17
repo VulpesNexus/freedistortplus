@@ -145,6 +145,10 @@ function Session([int] $corner, [scriptblock] $work) {
 Start-ProbeResults -Probe 'numeric'
 Say ('FreeDistort+ -- numeric entry and arrow keys, {0}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm'))
 Initialize-AiSession | Out-Null
+# The corners dialog's remembered settings, as the checks below expect them;
+# the person's own are put back however the probe ends.
+$dialogPreferences = Set-FdpDialogPreferences
+trap { Restore-FdpDialogPreferences $dialogPreferences; break }
 
 # ---- Illustrator's parser and ruler ---------------------------------------------
 
@@ -288,5 +292,6 @@ $geometry = Invoke-Fdp 'FDP.bounds("pent");'
 Record 'keys' 'with no corner selected, Right is left to Illustrator: the art geometry, and the dictionary' ("{0}; {1}" -f $geometry, (Dst))
 Check 'keys' 'with no corner selected, the plugin does not touch the dictionary' $dstBefore (Dst) ((Dst) -eq $dstBefore)
 
+Restore-FdpDialogPreferences $dialogPreferences
 Save-ProbeResults -Path (Join-Path $evidence 'numeric.tsv')
 Save-ProbeTranscript -Path (Join-Path $evidence 'numeric.txt') -Lines $log

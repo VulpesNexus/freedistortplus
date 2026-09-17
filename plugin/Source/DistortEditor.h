@@ -94,6 +94,12 @@ public:
         driving it with window messages. Returns what happened. */
     std::string OpenNumeric(int corner, bool activate);
 
+    /** The settings the corners dialog remembers, as "offsets", "preview",
+        and "linked" lines of 0 or 1, read before `changes` -- a comma list
+        of name=0 or name=1 -- are applied. For tests, which must not depend
+        on how a person last left the dialog. */
+    static std::string DialogSettings(const std::string& changes);
+
     /** Moves the selected corner by the keyboard increment, once, as one undo
         step: what an arrow key does while this tool is active and a corner is
         selected. `dh`, `dv` are steps (-1, 0, 1), `large` is Shift. */

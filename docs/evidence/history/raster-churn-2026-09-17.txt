@@ -22,8 +22,9 @@ fd bounds as the steps, plugin loaded, completed with no fault.
 
 Reading. Rasterizing and deleting a few times in one session crashes Illustrator with FreeDistortPlus.aip not in the
 plugin folder at all, so the loop is the host's defect. The heap corruption at ntdll.dll+0x117175 was seen only with
-plugin calls, and every time after a rasterize in the same session; that fits the same defect caught at a different
-moment, and is not proven to be it. Three other third-party plugins in the plugin folder were loaded in every arm
-and never called.
+plugin calls. Six times it came after a rasterize in the same session, which would fit the same defect caught at a
+different moment; but the same day it also came one second after probe-preview, in a fresh session that had rasterized
+nothing. So it is not shown to be this defect, or the host's. Three other third-party plugins in the plugin folder
+were loaded in every arm and never called.
 
 Consequence. run-suite.ps1 restarts Illustrator after each probe that rasterizes.

@@ -471,6 +471,31 @@ namespace
     }
 }
 
+std::string DistortEditor::DialogSettings(const std::string& changes)
+{
+    static const struct { const char* name; const char* key; bool fallback; } kSettings[] = {
+        { "offsets", "NumericOffsets", false },
+        { "preview", "NumericPreview", true },
+        { "linked", "NumericLinked", false },
+    };
+    std::ostringstream out;
+    for (const auto& s : kSettings)
+        out << s.name << "\t" << (ReadBoolPreference(s.key, s.fallback) ? 1 : 0) << "\n";
+    size_t start = 0;
+    while (start < changes.size())
+    {
+        const size_t comma = changes.find(',', start);
+        const std::string pair = changes.substr(start, comma == std::string::npos ? std::string::npos : comma - start);
+        start = comma == std::string::npos ? changes.size() : comma + 1;
+        const size_t equals = pair.find('=');
+        if (equals == std::string::npos) continue;
+        for (const auto& s : kSettings)
+            if (pair.compare(0, equals, s.name) == 0 && std::strlen(s.name) == equals)
+                sAIPreference->PutBooleanPreference(kPreferencePrefix, s.key, pair.substr(equals + 1) == "1");
+    }
+    return out.str();
+}
+
 std::string DistortEditor::OpenNumeric(int corner, bool activate)
 {
     if (fNumericOpen) return "the corners dialog is already open\n";

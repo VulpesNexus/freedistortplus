@@ -219,6 +219,10 @@ function Arrow([int] $vk) {
 Start-ProbeResults -Probe 'appearance'
 Say ('FreeDistort+ -- Free Distort wherever Illustrator accepts it, {0}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm'))
 Initialize-AiSession | Out-Null
+# The corners dialog's remembered settings, as the checks below expect them;
+# the person's own are put back however the probe ends.
+$dialogPreferences = Set-FdpDialogPreferences
+trap { Restore-FdpDialogPreferences $dialogPreferences; break }
 
 # A stroked pentagon, with an empty Free Distort added where `where` says,
 # rendered, and the undo history cleared. Field 0 is the stroke, 1 the fill.
@@ -493,5 +497,6 @@ Remove-Job $job -Force
 Invoke-AiScript 'app.userInteractionLevel = UserInteractionLevel.DONTDISPLAYALERTS; "alerts off";' | Out-Null
 Check 'explain' 'with alerts allowed the explanation is shown in an alert, which Enter closes' 'an alert opened during the call; the call returned' ("{0}; call {1}" -f $(if ($alertText) { $alertText } else { 'no new window' }), $(if ($returned) { $returned } else { 'did not return' })) ($alert -ne [IntPtr]::Zero -and $returned -eq 'returned')
 
+Restore-FdpDialogPreferences $dialogPreferences
 Save-ProbeResults -Path (Join-Path $evidence 'appearance.tsv')
 Save-ProbeTranscript -Path (Join-Path $evidence 'appearance.txt') -Lines $log

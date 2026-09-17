@@ -544,6 +544,12 @@ ASErr FDPPlugin::HandleScriptMessage(const char* selector, AIScriptMessage* mess
         const std::vector<std::string> f = Split(in, '|', 2);
         out << fEditor.OpenNumeric(f.size() > 0 ? std::atoi(f[0].c_str()) : 0, !(f.size() > 1 && f[1] == "0"));
     }
+    else if (sel == "editor dialog settings")
+    {
+        // name=0|1,...: sets what the corners dialog remembers; answers what
+        // it was before.
+        out << DistortEditor::DialogSettings(in);
+    }
     else if (sel == "units format")
     {
         // A length in points, formatted the way the corners dialog shows it.

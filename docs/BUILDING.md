@@ -125,6 +125,7 @@ The plugin answers `app.sendScriptMessage("FreeDistortPlus", selector, arguments
 | `editor preview open`, `editor preview points`, `editor preview close` | `corner\|mode\|h,v`, none, none | leave a drag open, read the outline it draws, then release it |
 | `editor reset` | | zero the editor's tool-message counters |
 | `editor numeric` | `corner\|activate` | open the corners dialog; `0` for activate keeps it from taking the foreground |
+| `editor dialog settings` | `offsets=0\|1,preview=0\|1,linked=0\|1`, any of them | set what the corners dialog remembers, and answer what it was; the probes that open the dialog start from positions, preview on, and unlinked, and put a person's settings back |
 | `editor corner` | `corner` | select a corner as a click on its handle does; `-1` for none |
 | `units format`, `units parse` | points, text | how the dialog shows a length, and how it takes a field |
 | `coords` | `h,v` | a point on Illustrator's ruler, and back |
