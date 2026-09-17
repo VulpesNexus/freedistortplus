@@ -342,7 +342,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR cmdLine, int)
 
     FakeHost host;
     CornerDialogState state = StartState();
-    state.activate = true;
+    // Shown to be captured, with /exit, it leaves the foreground alone.
+    state.activate = cmdLine == nullptr || wcsstr(cmdLine, L"/exit") == nullptr;
     if (cmdLine != nullptr && wcsstr(cmdLine, L"/dark") != nullptr)
     {
         // Illustrator 30.7's darkest dialog colors, as the About harness uses.

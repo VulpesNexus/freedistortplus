@@ -56,7 +56,14 @@ function Invoke-Compiler([string] $work, [string[]] $rcArgs, [string[]] $clArgs)
 }
 
 function Save-WindowCapture([string] $exe, [string] $arguments, [string] $png) {
-    $p = Start-Process -FilePath $exe -ArgumentList $arguments -PassThru
+    # Started through WMI with SW_SHOWNOACTIVATE, which the window's first
+    # show takes in place of its own, so the capture does not take the
+    # foreground from whoever is using the machine.
+    $startup = ([wmiclass] 'Win32_ProcessStartup').CreateInstance()
+    $startup.ShowWindow = 4
+    $created = ([wmiclass] 'Win32_Process').Create(('"{0}" {1}' -f $exe, $arguments), (Split-Path -Parent $exe), $startup)
+    if ($created.ReturnValue -ne 0) { throw "Could not start $(Split-Path -Leaf $exe): $($created.ReturnValue)." }
+    $p = Get-Process -Id $created.ProcessId
     try {
         $deadline = (Get-Date).AddSeconds(15)
         do { Start-Sleep -Milliseconds 300; $p.Refresh() } while (($p.MainWindowHandle -eq [IntPtr]::Zero -or -not [HarnessCapture]::IsWindowVisible($p.MainWindowHandle)) -and -not $p.HasExited -and (Get-Date) -lt $deadline)
