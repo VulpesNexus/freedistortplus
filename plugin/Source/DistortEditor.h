@@ -187,6 +187,8 @@ private:
     };
 
     bool Retarget(bool measure);
+    /** Takes back what an open drag wrote, and puts its starting quad back. */
+    void TakeBackDrag();
     /** Writes `quad` into the target's Free Distort -- appending one first
         when the target is pending -- and says in `at` where it went. The
         caller undoes it as it undoes any write; keeping it is KeepWrite. */

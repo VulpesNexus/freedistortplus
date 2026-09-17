@@ -155,5 +155,26 @@ Check 'point text' 'the preview of live text matches the glyph outlines Adobe dr
 $still = Invoke-Fdp "(function(){ var o = FDP.named('fx'); return o.typename + '|' + o.contents; })();"
 Check 'point text' 'the text is still live text afterwards' 'TextFrame|Distort' $still ($still -eq 'TextFrame|Distort')
 
+# ---- a corner dropped on another corner --------------------------------------------------
+# With two corners in one place the quad is folded, and no preview can be read
+# back from what Adobe draws through it. The outline the drag itself drew is
+# kept for the next drag; a person saw the outline vanish for one drag before.
+
+Invoke-Fdp "FDP.clear(); FDP.pentagon('fx');" | Out-Null
+Invoke-Fdp "FDP.selectOnly('fx'); app.redraw();" | Out-Null
+Send-AiMessage 'fd append' | Out-Null
+Send-AiMessage 'editor open' | Out-Null
+Send-AiMessage 'editor drag' '1|free|-1|200,330;90,330' | Out-Null
+Invoke-AiScript 'app.redraw(); "drawn";' | Out-Null
+$folded = ((Send-AiMessage 'fd read' '0') -replace '^.*dst ', '').Trim()
+$opened = Send-AiMessage 'editor preview open' '1|free|300,360'
+Say ($opened.TrimEnd())
+$status = Send-AiMessage 'editor status'
+$preview = @(Points (Send-AiMessage 'editor preview points'))
+Say (Send-AiMessage 'editor preview close').TrimEnd()
+$rendered = @(Rendered 'fx')
+$worst = if ($preview.Count) { Compare-Ordered $preview $rendered } else { [double]::PositiveInfinity }
+Check 'folded' 'after a corner is dropped on another corner, the next drag still has its outline, kept from the drag before, and it is where Adobe draws after release' 'kept from the last drag; within 1e-6 pt' ("{0}; {1}; {2} points, worst deviation {3} pt" -f $folded, (Field $status 'last preview'), $preview.Count, $worst.ToString('G3', $inv)) ((Field $status 'last preview') -like '*kept from the last drag*' -and $preview.Count -eq 15 -and $worst -lt 1e-6)
+
 Save-ProbeResults -Path (Join-Path $evidence 'preview.tsv')
 Save-ProbeTranscript -Path (Join-Path $evidence 'preview.txt') -Lines $log

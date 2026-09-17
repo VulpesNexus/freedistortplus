@@ -49,7 +49,10 @@ Invoke-Fdp 'FDP.clear(); FDP.pentagon("pent"); FDP.selectOnly("pent");' | Out-Nu
 $opened = Send-AiMessage 'editor open'
 $status = Send-AiMessage 'editor status'
 Say ($opened.TrimEnd()); Say ($status.TrimEnd())
-Check 'open' 'the command selects the editor on an object with no Free Distort, with bounds from Adobe, and adds nothing until the first edit' 'active, target valid, none yet, bounds from Adobe, no Free Distort' ("{0}, {1}, {2}, bounds from {3}, {4}" -f (Field $status 'active'), (Field $status 'target'), (Field $status 'location'), (Field $status 'bounds from'), (((Send-AiMessage 'fd list') -split "`r?`n")[0] -replace "`t", ' ')) ((Field $status 'active') -eq 'yes' -and (Field $status 'target') -eq 'valid' -and (Field $status 'location') -eq 'none yet' -and (Field $status 'bounds from') -eq 'Adobe' -and ((Send-AiMessage 'fd list') -split "`r?`n")[0] -eq 'object')
+# A plain path's input bounds are its geometric bounds, which is what Adobe
+# answers for it, so the editor takes them without asking Adobe's edit path.
+$askedOfAdobe = Field (Send-AiMessage 'fd bounds' 'none') 'input bounds'
+Check 'open' "the command selects the editor on an object with no Free Distort, with the bounds Adobe gives, taken from the path's geometry without asking, and adds nothing until the first edit" ("active, target valid, none yet, bounds from geometry {0}, no Free Distort" -f $askedOfAdobe) ("{0}, {1}, {2}, bounds from {3} {4}, {5}" -f (Field $status 'active'), (Field $status 'target'), (Field $status 'location'), (Field $status 'bounds from'), (Field $status 'input bounds'), (((Send-AiMessage 'fd list') -split "`r?`n")[0] -replace "`t", ' ')) ((Field $status 'active') -eq 'yes' -and (Field $status 'target') -eq 'valid' -and (Field $status 'location') -eq 'none yet' -and (Field $status 'bounds from') -eq 'geometry' -and (Field $status 'input bounds') -eq $askedOfAdobe -and ((Send-AiMessage 'fd list') -split "`r?`n")[0] -eq 'object')
 Check 'open' 'its handles sit on the input bounds' '(90,330 340,330 90,100 340,100)' (Field $status 'quad') ((Field $status 'quad') -eq '(90,330 340,330 90,100 340,100)')
 
 # ---- one free drag, one undo step ---------------------------------------------------
@@ -172,5 +175,17 @@ Fresh
 SetSource (@('src0h=200','src0v=330','src1h=200','src1v=330','src2h=110','src2v=100','src3h=340','src3v=100') + $destination)
 $status = Send-AiMessage 'editor refresh' 'measure'
 Check 'refusals' 'an effect whose source frame has no width is not edited, and the status says why' 'no target, reason given' (Field $status 'why') ((Field $status 'target') -eq 'none' -and (Field $status 'why') -match 'no width or no height')
+
+# A rectangular source with no width, repaired by Adobe's own OK as the alert says.
+Fresh
+Send-AiMessage 'fd write' '0|90,330,90,100|90,330,340,330,90,100,340,100' | Out-Null
+$drawnFlat = Invoke-Fdp 'app.redraw(); FDP.bounds("pent");'
+$st = Send-AiMessage 'editor double-click'
+Check 'refusals' '...and the alert says how to repair it: OK in Adobe''s own dialog' 'Double-click it in the Appearance panel and click OK' (Field $st 'last explanation') ((Field $st 'last explanation') -match 'click OK to repair it')
+Send-AiMessage 'edit effect' '0' | Out-Null
+$drawnRepaired = Invoke-Fdp 'app.redraw(); FDP.bounds("pent");'
+$status = Send-AiMessage 'editor refresh' 'measure'
+$read = (Send-AiMessage 'fd read' '0').Trim()
+Check 'refusals' '...and OK in Adobe''s dialog does repair it: the source becomes the input bounds, the drawing stays where it was, and the editor takes it' ("drawn {0}; source the input bounds; target valid" -f $drawnFlat) ("drawn {0}; {1}; target {2}" -f $drawnRepaired, $read, (Field $status 'target')) ($drawnRepaired -eq $drawnFlat -and $read -match 'src \(90,330 340,330 90,100 340,100\)' -and (Field $status 'target') -eq 'valid')
 Save-ProbeResults -Path (Join-Path $evidence 'editor.tsv')
 Save-ProbeTranscript -Path (Join-Path $evidence 'editor.txt') -Lines $log

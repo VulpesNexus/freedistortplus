@@ -8,7 +8,10 @@
 - **Numbers in the document's units.** A number typed without a unit in the *Free Distort Corners* dialog is now in the document's ruler units, and the up and down arrows step one of them. Before, it was always points, even when the field beside it showed millimeters.
 - **Undo and Reset.** The dialog's *Undistort* button is now *Undo*, and holding *Alt* turns *Undo*, rather than *Cancel*, into *Reset*.
 - **Link edges.** With the link on, the other corner of the same edge takes the mirror image of each X or Y offset typed, so that edge narrows or widens and stays centered. The dialog remembers it.
-- **Illustrator's own look.** The corners dialog shows Illustrator's own link icons and its interface typeface, *Adobe Clean UX*, both read from Illustrator itself, and draws its buttons the way Illustrator's dialogs do. *Position*, *Offset*, and the link explain themselves on hover.
+- **Fewer crashes.** Measuring where the handles go, the editor used to have Adobe's own *Free Distort* commit silently and then undo it, and undoing that commit now and then corrupted Illustrator's memory, most often on objects holding an image. It now does so only for text, symbols, and objects with other effects, and never for images.
+- **Shorter alerts.** Each one says what cannot be edited and, when there is something to do, what: *FreeDistort+ cannot edit multiple objects at once. Select only one object.* A *Free Distort* whose stored corners are flat says to repair it with *OK* in Adobe's own dialog.
+- **The outline after a folded corner.** A drag that drops a corner onto another corner no longer leaves the next drag without its outline.
+- **Illustrator's own look.** The corners dialog shows Illustrator's own link icons and its interface typeface, *Adobe Clean UX*, both read from Illustrator itself, and draws its buttons the way Illustrator's dialogs do; the About window uses the same typeface and button. *Position*, *Offset*, and the link explain themselves on hover.
 
 ## 0.1.0
 

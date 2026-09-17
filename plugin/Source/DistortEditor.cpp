@@ -313,6 +313,11 @@ public:
     {
         if (!fWrote) return;
         sAIUndo->UndoChanges();
+        // As for a canceled drag: put the starting style back if UndoChanges
+        // left the write in place.
+        AIArtStyleHandle now = nullptr;
+        sAIArtStyle->GetArtStyle(fEditor.fTarget.art, &now);
+        if (fStartStyle != nullptr && now != fStartStyle) sAIArtStyle->SetArtStyle(fEditor.fTarget.art, fStartStyle);
         fWrote = false;
         fEditor.fTarget.styleAtMeasure = fStartStyle;
         fEditor.fTarget.quad = fStart;
@@ -590,18 +595,26 @@ bool DistortEditor::CanEdit(std::string* why) const
 
 std::string DistortEditor::ExplanationFor(const std::string& why)
 {
-    std::string text;
-    if (why == "nothing is selected")
-        text = "Select one object first.";
-    else if (why == "more than one object is selected")
-        text = "Select only one object. FreeDistort+ edits one object's Free Distort at a time.";
-    else
-    {
-        text = why.empty() ? std::string("There is nothing here it can edit") : why;
-        if (text[0] >= 'a' && text[0] <= 'z') text[0] = static_cast<char>(text[0] - 'a' + 'A');
-        if (text.back() != '.') text += '.';
-    }
-    return "FreeDistort+ cannot edit the selection.\n\n" + text;
+    // What cannot be edited, and what to do about it when there is something
+    // to do; nothing more. The reason kept for the status can say more.
+    // Reading the appearance, the effect, or the input bounds fails only if
+    // Illustrator's own calls fail on an effect found a moment before, so
+    // those three share one message.
+    static const struct { const char* why; const char* said; } kSaid[] = {
+        { "nothing is selected", "FreeDistort+ cannot edit without a selection. Select one object." },
+        { "more than one object is selected", "FreeDistort+ cannot edit multiple objects at once. Select only one object." },
+        { "Free Distort does not change raster images", "FreeDistort+ cannot edit raster images. Free Distort leaves them unchanged." },
+        { "the input art has no area to distort", "FreeDistort+ cannot edit an object with no width or height, such as a straight line." },
+        { "this Free Distort's stored source has no width or no height",
+          "FreeDistort+ cannot edit this Free Distort, because its stored source has no width or height. Double-click it in the Appearance panel and click OK to repair it." },
+        { "the selected object's appearance could not be read", "FreeDistort+ cannot read this object." },
+        { "the Free Distort could not be read", "FreeDistort+ cannot read this object." },
+        { "the input bounds could not be measured", "FreeDistort+ cannot read this object." },
+        { "Adobe draws this Free Distort at ", "FreeDistort+ cannot edit this Free Distort. Illustrator draws it where the plugin does not expect." },
+    };
+    for (const auto& s : kSaid)
+        if (why.rfind(s.why, 0) == 0) return s.said;
+    return "FreeDistort+ cannot edit this selection.";
 }
 
 void DistortEditor::Explain(const std::string& why)
@@ -756,7 +769,10 @@ bool DistortEditor::Retarget(bool measure)
         // by zero. Checked before Adobe's edit path is asked anything about it.
         if (t.stored.hasSource && t.stored.hasDestination && !fdmath::HasUsableFrame(t.stored.source, 1e-6))
         {
-            t.why = "this Free Distort's source has no width or no height, so where Adobe draws it is not defined";
+            // Adobe draws one, and OK in its own dialog rewrites the source
+            // as the input bounds without moving the drawing
+            // (docs/evidence/editor.txt); the formula would divide by zero.
+            t.why = "this Free Distort's stored source has no width or no height, which the formula cannot read";
             fTarget = t;
             return false;
         }
@@ -803,17 +819,34 @@ bool DistortEditor::Retarget(bool measure)
     }
     else if (measure)
     {
-        std::string report;
-        if (fd::MeasureInputBounds(t.art, t.pending ? nullptr : &t.at, &t.inputBounds, &t.boundsSource, &report,
-                                   &drawnByAdobe, &haveDrawnByAdobe))
+        // Adobe's edit path only when its answer can differ from the
+        // geometric bounds, and never about images: undoing its commit is what
+        // now and then corrupts Illustrator's heap.
+        // A stored source that is not a rectangle, which only another writer
+        // makes, is always checked against where Adobe's commit draws it.
+        std::string rule;
+        const bool oddSource = !t.pending && t.stored.hasSource && !fdmath::IsAxisAlignedRect(t.stored.source, 1e-6);
+        if (oddSource) rule = "the stored source is not a rectangle, and Adobe's commit is where it draws";
+        if (!oddSource && !fd::AskAdobeForBounds(t.art, t.pending ? nullptr : &t.at, &rule))
         {
-            t.why = "the input bounds could not be measured";
-            fTarget = t;
-            return false;
+            t.inputBounds = geometry;
+            t.boundsSource = fd::BoundsSource::kGeometry;
+            t.measureReport = "geometric bounds, without asking Adobe: " + rule + "\n";
+        }
+        else
+        {
+            std::string report;
+            if (fd::MeasureInputBounds(t.art, t.pending ? nullptr : &t.at, &t.inputBounds, &t.boundsSource, &report,
+                                       &drawnByAdobe, &haveDrawnByAdobe))
+            {
+                t.why = "the input bounds could not be measured";
+                fTarget = t;
+                return false;
+            }
+            t.measureReport = "asked Adobe, because " + rule + ": " + report;
         }
         t.boundsMeasured = true;
         t.geometryAtMeasure = geometry;
-        t.measureReport = report;
     }
     else if (sameArt && fdmath::HasArea(previous.geometryAtMeasure))
     {
@@ -1193,21 +1226,48 @@ void DistortEditor::StepDrag(fdmath::Pt pointer, Mode mode)
     Invalidate();
 }
 
+void DistortEditor::TakeBackDrag()
+{
+    if (fDragWrote)
+    {
+        sAIUndo->UndoChanges();
+        // Now and then UndoChanges leaves the last write in place: measured
+        // through the bridge, 4 canceled drags in 42 kept their corners once
+        // the editor stopped asking Adobe's edit path at every mouse-down. The
+        // style the drag started from is then put back directly.
+        AIArtStyleHandle now = nullptr;
+        sAIArtStyle->GetArtStyle(fTarget.art, &now);
+        if (fDragStartStyle != nullptr && now != fDragStartStyle) sAIArtStyle->SetArtStyle(fTarget.art, fDragStartStyle);
+    }
+    fDragWrote = false;
+    fTarget.quad = fDragStart;
+    fTarget.styleAtMeasure = fDragStartStyle;
+}
+
 void DistortEditor::EndDrag(bool commit)
 {
     fSnapMarked = false;
     if (fDragCorner < 0) return;
-    if (!commit && fDragWrote)
-    {
-        sAIUndo->UndoChanges();
-        fTarget.quad = fDragStart;
-        fTarget.styleAtMeasure = fDragStartStyle;
-        fDragWrote = false;
-    }
+    if (!commit && fDragWrote) TakeBackDrag();
     if (commit && fDragWrote)
     {
         KeepWrite(fDragWrittenAt);
         sAIUndo->SetUndoTextUS(ai::UnicodeString("Undo Free Distort"), ai::UnicodeString("Redo Free Distort"));
+        // What the drag drew is what Adobe now draws: the same parts of the
+        // source through the committed quad. It stays the preview for the next
+        // drag, which it describes exactly. Read back instead, it would be lost
+        // whenever the drag left the quad folded -- a corner dropped on
+        // another corner -- and the next drag would show no outline.
+        if (!fPreview.empty())
+        {
+            AIArtStyleHandle style = nullptr;
+            sAIArtStyle->GetArtStyle(fTarget.art, &style);
+            fPreviewSource = fPreview;
+            fPreviewSourceArt = fTarget.art;
+            fPreviewSourceStyle = style;
+            fPreviewSourceQuad = fTarget.quad;
+            fPreviewSourceNote = fPreviewNote.substr(0, fPreviewNote.find(" (")) + ", kept from the last drag";
+        }
     }
     Invalidate();
     fDragCorner = -1;
@@ -1241,10 +1301,7 @@ ASErr DistortEditor::MouseDrag(AIToolMessage* message)
 #ifdef WIN_ENV
     if (!fDragCanceled && (GetAsyncKeyState(VK_ESCAPE) & 0x8000))
     {
-        if (fDragWrote) sAIUndo->UndoChanges();
-        fDragWrote = false;
-        fTarget.quad = fDragStart;
-        fTarget.styleAtMeasure = fDragStartStyle;
+        TakeBackDrag();
         fDragCanceled = true;
         Invalidate();
         return kNoErr;
@@ -1490,7 +1547,9 @@ std::string DistortEditor::Status() const
     o << "stored\t" << fd::Describe(fTarget.stored) << "\n";
     o << "input bounds\t" << fd::Describe(fTarget.inputBounds) << "\n";
     o << "bounds from\t" << (fTarget.boundsMeasured
-        ? (fTarget.boundsSource == fd::BoundsSource::kAdobe ? "Adobe" : "geometric bounds (Adobe declined)")
+        ? (fTarget.boundsSource == fd::BoundsSource::kAdobe ? "Adobe"
+           : fTarget.boundsSource == fd::BoundsSource::kGeometry ? "geometry"
+           : "geometric bounds (Adobe declined)")
         : "estimate") << "\n";
     o << "measure report\t" << fTarget.measureReport;
     if (fTarget.measureReport.empty() || fTarget.measureReport.back() != '\n') o << "\n";
@@ -1534,10 +1593,7 @@ std::string DistortEditor::SimulateDrag(int corner, const std::vector<fdmath::Pt
         StepDrag(snap ? Snap(points[i], nullptr) : points[i], mode);
         if (static_cast<int>(i) == cancelAt)
         {
-            if (fDragWrote) sAIUndo->UndoChanges();
-            fDragWrote = false;
-            fTarget.quad = fDragStart;
-            fTarget.styleAtMeasure = fDragStartStyle;
+            TakeBackDrag();
             fDragCanceled = true;
             o << "escape after step " << i << "\n";
             break;

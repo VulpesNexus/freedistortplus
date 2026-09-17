@@ -104,8 +104,29 @@ namespace fd
         /** Adobe's edit path could not be used, and the art's geometric
             bounds were taken instead. Right whenever nothing ahead of the
             Free Distort in the appearance changes geometry. */
-        kGeometric
+        kGeometric,
+        /** The art's geometric bounds, taken without asking Adobe, for art
+            whose input bounds Adobe's edit path gives as exactly those; see
+            AskAdobeForBounds. */
+        kGeometry
     };
+
+    /** Whether the editor has to ask Adobe's edit path for the input bounds
+        of the Free Distort at `at` (null: the one an edit would add), or can
+        take the art's geometric bounds, which are Adobe's answer for it.
+        Adobe is asked as rarely as that allows, because undoing its silent
+        commit is what now and then corrupts Illustrator's heap, and most
+        often on art holding an image
+        (docs/evidence/history/heap-corruption-2026-09-17.txt).
+
+        Asked for: text anywhere in the art, which Adobe measures by its
+        glyphs; symbol instances and any other kind of art whose inside is
+        not walked here; and any other live effect in the appearance, the
+        art's own or a child's, which can change the geometry the Free
+        Distort receives. Never asked when the art holds an image, whatever
+        else is true: the geometric bounds are taken, and are right unless an
+        effect or text is involved as well. `why` says which rule decided. */
+    bool AskAdobeForBounds(AIArtHandle art, const Location* at, std::string* why);
 
     /** The geometric bounds of the art this Free Distort receives as input:
         the rectangle the renderer lays the destination quad onto.

@@ -1,0 +1,44 @@
+FreeDistort+ 0.2.0, before release -- where the heap corruption at ntdll.dll+0x117175 comes from, 2026-09-17
+
+What was seen. Exception 0xc0000374 (heap corruption) at ntdll.dll+0x117175 killed Illustrator about once per suite
+run that day, and twice in the 0.1.0 release run. Always in a session that called the plugin; mostly after a rasterize,
+but also right after probe-preview and at the start of probe-snap, in sessions with no image. Windows wrote no
+minidump for it.
+
+1. Heap validation around every plugin call. A diagnostic build, never committed, ran HeapValidate over every process
+heap (25) before and after each message Illustrator sent the plugin, except annotator draws and cursor tracking, at
+about 6 ms a call, and logged each bridge call as it began.
+  - Full suite, first version: one heap reported invalid between two notifier calls, in probe-snap; no 0x117175.
+  - Full suite, validation confirmed three times 10 ms apart: the same heap failed 1 of 3 and was valid right after.
+    That is another thread caught mid-change, not corruption. No heap stayed invalid; no 0x117175.
+  - The rasterize loop (FDP.clear, FDP.raster, fd append, fd bounds, editor refresh, fd write), three runs: two died
+    with 0x117175, each while fd bounds was running, with every heap valid when that call began; one died at the host's
+    rasterize offset, Illustrator.exe+0x2e3a5a0.
+
+2. Bisect. fd bounds on a Free Distort asks Adobe's edit path: EditEffectParameters with interaction off, which commits,
+then UndoChanges, which takes the commit back.
+  arm, rasterize loop, 8 rounds a run                     runs   ended by
+  fd append, edit effect (Adobe's commit) then app.undo    3      Illustrator.exe+0x17636ca twice, +0x2e3a5a0 once
+  fd append, fd bounds (Adobe's commit, then UndoChanges)  3      ntdll.dll+0x117175 once, Illustrator.exe+0x2e3a5a0 twice
+  fd append, fd bounds, with the commit taken back by      4      Illustrator.exe+0x2e3a5a0 four times, in rounds 3, 7, 6,
+    setting the original style instead of UndoChanges             and 6; no 0x117175
+
+With the four runs of step 1 and step 2 together, UndoChanges after Adobe's silent commit ended 3 of 6 runs with
+0x117175, and restoring the style directly 0 of 4. Restoring the style directly is no fix by itself: it leaves an empty
+step in the Undo history each time (past 0 -> 1 for one measurement), where UndoChanges leaves none.
+
+Reading. The corruption happens inside the plugin's measurement of input bounds, in UndoChanges after Adobe's own edit
+path has committed, most readily on an image. Adobe's edit path followed by an ordinary Undo also kills Illustrator on
+an image, at another offset. The plugin writes no memory it does not own; its measurement exercises a fragile path of
+Illustrator's. Every suite probe begins with a render check that asks fd bounds of a pentagon, which accounts for the
+0x117175 seen with no image.
+
+What changed. The editor asks Adobe's edit path only when its answer can differ from the geometric bounds: art holding
+text, a symbol instance or any kind of art it does not walk, another live effect in the appearance (the art's or a
+child's), or a stored source that is not a rectangle. It never asks about art holding an image. Otherwise it takes the
+geometric bounds, which equal Adobe's answer for paths, compound paths, groups, and clipping groups (probe-appearance
+checks each against Adobe). The test bridge's fd bounds still asks Adobe, for the probes.
+
+A side effect, measured. Without Adobe's commit at every mouse-down, UndoChanges more often left a canceled drag's
+write in place through the bridge: 4 of 42 canceled drags kept their corners, where 0.1.0 lost 1 of 84. A canceled drag
+and a canceled dialog now put the starting style back directly when UndoChanges did not: 0 of 60 kept their corners.

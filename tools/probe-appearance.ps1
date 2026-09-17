@@ -293,7 +293,7 @@ Record 'editor' 'drags made the moment the editor is selected, on a history a sc
 $at = Fresh 'paint:1'
 Send-AiMessage 'editor open' | Out-Null
 $st = Send-AiMessage 'editor status'
-Check 'editor' 'the editor takes a Free Distort inside a fill, asks Adobe for its bounds, and puts the handles on them' 'paint:1:0, fill 1, effect 0, from Adobe, (90,330 340,330 90,100 340,100)' ("{0}, {1}, from {2}, {3}" -f (Field $st 'location'), (Field $st 'where'), (Field $st 'bounds from'), (Field $st 'quad')) ((Field $st 'location') -eq 'paint:1:0' -and (Field $st 'where') -eq 'fill 1, effect 0' -and (Field $st 'bounds from') -eq 'Adobe' -and (Field $st 'quad') -eq '(90,330 340,330 90,100 340,100)')
+Check 'editor' "the editor takes a Free Distort inside a fill, with the bounds Adobe gives for it (the path's geometry, taken without asking), and puts the handles on them" 'paint:1:0, fill 1, effect 0, from geometry, (90,330 340,330 90,100 340,100)' ("{0}, {1}, from {2}, {3}" -f (Field $st 'location'), (Field $st 'where'), (Field $st 'bounds from'), (Field $st 'quad')) ((Field $st 'location') -eq 'paint:1:0' -and (Field $st 'where') -eq 'fill 1, effect 0' -and (Field $st 'bounds from') -eq 'geometry' -and (Field $st 'quad') -eq '(90,330 340,330 90,100 340,100)')
 Send-AiMessage 'editor drag' '0|free|-1|80,340;70,350;60,360' | Out-Null
 Redraw
 Check 'editor' "a drag writes into the fill's Free Distort" '(60,360 340,330 90,100 340,100)' (Dst 'paint:1:0') ((Dst 'paint:1:0') -eq '(60,360 340,330 90,100 340,100)')
@@ -372,7 +372,7 @@ Check 'several' '...and moving the focus while the tool stays active moves the e
 Fresh '' 'pentagon' | Out-Null
 Send-AiMessage 'editor open' | Out-Null
 $st = Send-AiMessage 'editor status'
-Check 'none yet' 'an object with no Free Distort gets handles on its input bounds, asked of Adobe, and selecting the editor adds nothing' 'valid, none yet, from Adobe, (90,330 340,330 90,100 340,100); object; past 0' ("{0}, {1}, from {2}, {3}; {4}; past {5}" -f (Field $st 'target'), (Field $st 'location'), (Field $st 'bounds from'), (Field $st 'quad'), (Listed), (Past)) ((Field $st 'target') -eq 'valid' -and (Field $st 'location') -eq 'none yet' -and (Field $st 'bounds from') -eq 'Adobe' -and (Field $st 'quad') -eq '(90,330 340,330 90,100 340,100)' -and (Listed) -eq 'object' -and (Past) -eq 0)
+Check 'none yet' 'an object with no Free Distort gets handles on its input bounds, the ones Adobe gives, and selecting the editor adds nothing' 'valid, none yet, from geometry, (90,330 340,330 90,100 340,100); object; past 0' ("{0}, {1}, from {2}, {3}; {4}; past {5}" -f (Field $st 'target'), (Field $st 'location'), (Field $st 'bounds from'), (Field $st 'quad'), (Listed), (Past)) ((Field $st 'target') -eq 'valid' -and (Field $st 'location') -eq 'none yet' -and (Field $st 'bounds from') -eq 'geometry' -and (Field $st 'quad') -eq '(90,330 340,330 90,100 340,100)' -and (Listed) -eq 'object' -and (Past) -eq 0)
 
 # Asked about an identity added for the question and taken away again, the
 # bounds must be the ones the same object reports once a Free Distort has
@@ -395,7 +395,10 @@ foreach ($kind in @(@('path', 'pentagon'), @('compound path', 'compound'), @('gr
     $real = Field $asked 'input bounds'
     $geometric = Field $asked 'geometric bounds'
     $text = if ($kind[0] -like '*text') { ', which is not the frame' } else { '' }
-    Check 'none yet' ("{0}: the handles' bounds, asked before the object has a Free Distort, are the ones Adobe reports once it has one{1}" -f $kind[0], $text) ("{0} from Adobe{1}" -f $real, $(if ($text) { ", not $geometric" } else { '' })) ("{0} from {1}; nothing added before: {2}" -f $pending, (Field $st 'bounds from'), $listedBefore) ($pending -eq $real -and (Field $st 'bounds from') -eq 'Adobe' -and (Field $asked 'from') -eq 'Adobe' -and $listedBefore -eq 'object' -and (-not $text -or $pending -ne $geometric))
+    # Text, and a symbol whose inside the editor does not walk, are asked of
+    # Adobe; the rest take their geometric bounds, which must be Adobe's answer.
+    $source = if ($kind[0] -like '*text' -or $kind[0] -eq 'symbol instance') { 'Adobe' } else { 'geometry' }
+    Check 'none yet' ("{0}: the handles' bounds, taken before the object has a Free Distort, from {1}, are the ones Adobe reports once it has one{2}" -f $kind[0], $source, $text) ("{0} from {1}{2}" -f $real, $source, $(if ($text) { ", not $geometric" } else { '' })) ("{0} from {1}; nothing added before: {2}" -f $pending, (Field $st 'bounds from'), $listedBefore) ($pending -eq $real -and (Field $st 'bounds from') -eq $source -and (Field $asked 'from') -eq 'Adobe' -and $listedBefore -eq 'object' -and (-not $text -or $pending -ne $geometric))
 }
 
 # The first drag keeps Adobe's answer from when the editor was selected: the
@@ -458,6 +461,14 @@ Check 'explain' 'a double-click on the tool with two objects selected opens no d
 Invoke-Fdp "FDP.clear(); FDP.raster('r'); FDP.selectOnly('r');" | Out-Null
 $st = Send-AiMessage 'editor double-click'
 Check 'explain' '...on an embedded image, it says Free Distort does not change raster images' 'raster' (Field $st 'last explanation') ((Field $st 'last explanation') -match 'raster')
+
+# Grouped with a path, the image is not refused, and Adobe's edit path is not
+# asked about it: undoing that commit on images is what corrupts Illustrator's
+# heap (docs/evidence/history/heap-corruption-2026-09-17.txt).
+Invoke-Fdp "FDP.pentagon('p', 300, 0); var g = FDP.doc().groupItems.add(); FDP.named('p').move(g, ElementPlacement.PLACEATEND); FDP.named('r').move(g, ElementPlacement.PLACEATEND); FDP.register('g', g); 'grouped';" | Out-Null
+Invoke-Fdp "FDP.selectOnly('g');" | Out-Null
+$st = Send-AiMessage 'editor refresh' 'measure'
+Check 'none yet' "a group holding an image gets handles on its geometric bounds, without Adobe's edit path being asked" 'valid, from geometry, the image named as the reason' ("{0}, from {1}, {2}" -f (Field $st 'target'), (Field $st 'bounds from'), (Field $st 'measure report').Trim()) ((Field $st 'target') -eq 'valid' -and (Field $st 'bounds from') -eq 'geometry' -and (Field $st 'measure report') -match 'holds an image')
 
 Invoke-Fdp "FDP.clear(); FDP.pentagon('a'); FDP.pentagon('b', 200, 0); app.activeDocument.selection = null; FDP.named('a').selected = true; FDP.named('b').selected = true;" | Out-Null
 $said = Send-AiMessage 'editor command'

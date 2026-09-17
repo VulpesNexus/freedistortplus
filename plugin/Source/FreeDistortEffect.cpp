@@ -618,6 +618,83 @@ ASErr MeasureInputBounds(AIArtHandle art, const Location* at, fdmath::Rect* boun
     return kNoErr;
 }
 
+namespace
+{
+    /** Live effects in one art object's own appearance, not counting the
+        Free Distort at `skip`; a brush or aligned stroke counts as one. An
+        appearance that cannot be read counts as having one. */
+    int OtherLiveEffects(AIArtHandle art, const Location* skip)
+    {
+        AIArtStyleHandle style = nullptr;
+        if (sAIArtStyle->GetArtStyle(art, &style) || style == nullptr) return 0;
+        ScopedParser parser;
+        if (!parser || sAIArtStyleParser->ParseStyle(parser.get(), style)) return 1;
+        int n = sAIArtStyleParser->CountPreEffects(parser.get()) + sAIArtStyleParser->CountPostEffects(parser.get());
+        const ai::int32 fields = sAIArtStyleParser->CountPaintFields(parser.get());
+        for (ai::int32 i = 0; i < fields; ++i)
+        {
+            AIParserPaintField field = nullptr;
+            if (sAIArtStyleParser->GetNthPaintField(parser.get(), i, &field) || field == nullptr) continue;
+            n += sAIArtStyleParser->CountEffectsOfPaintField(field);
+            if (PaintsThroughEffect(field)) ++n;
+        }
+        return skip != nullptr ? n - 1 : n;
+    }
+}
+
+bool AskAdobeForBounds(AIArtHandle art, const Location* at, std::string* why)
+{
+    bool text = false, image = false, unknown = false;
+    bool effects = OtherLiveEffects(art, at) > 0;
+    std::vector<AIArtHandle> stack(1, art);
+    bool top = true;
+    while (!stack.empty() && !image)
+    {
+        const AIArtHandle a = stack.back();
+        stack.pop_back();
+        if (!top && OtherLiveEffects(a, nullptr) > 0) effects = true;
+        top = false;
+        short type = kUnknownArt;
+        sAIArt->GetArtType(a, &type);
+        switch (type)
+        {
+            case kPathArt:
+                break;
+            case kGroupArt:
+            case kCompoundPathArt:
+            {
+                AIArtHandle child = nullptr;
+                if (sAIArt->GetArtFirstChild(a, &child)) break;
+                while (child != nullptr)
+                {
+                    stack.push_back(child);
+                    AIArtHandle next = nullptr;
+                    if (sAIArt->GetArtSibling(child, &next)) break;
+                    child = next;
+                }
+                break;
+            }
+            case kTextFrameArt:
+                text = true;
+                break;
+            case kRasterArt:
+            case kPlacedArt:
+            case kForeignArt:
+                image = true;
+                break;
+            default:
+                unknown = true;
+                break;
+        }
+    }
+    if (image) { *why = "it holds an image, and Adobe's edit path is not asked about images"; return false; }
+    if (text) { *why = "it holds text, which Adobe measures by its glyphs"; return true; }
+    if (effects) { *why = "another live effect can change the geometry the Free Distort receives"; return true; }
+    if (unknown) { *why = "it holds a kind of art whose inside is not walked"; return true; }
+    *why = "paths only, and no other live effect: Adobe's answer is their geometric bounds";
+    return false;
+}
+
 ASErr AppendIdentity(AIArtHandle art, Location* at)
 {
     AILiveEffectHandle effect = nullptr;
