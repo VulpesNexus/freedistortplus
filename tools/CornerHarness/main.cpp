@@ -37,6 +37,8 @@
 #include <vector>
 #include "CornerDialog.h"
 
+#pragma comment(lib, "advapi32.lib")
+
 namespace {
 
 const fdmath::Pt kRulerOrigin = fdmath::Make(10.0, 500.0);
@@ -356,6 +358,17 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR cmdLine, int)
         state.colors.controlPressed = RGB(0x2A, 0x2A, 0x2A);
     }
     if (cmdLine != nullptr && wcsstr(cmdLine, L"/linked") != nullptr) state.linked = true;
+    // Illustrator's own icons and typeface, which the plugin finds from the
+    // running Illustrator; here they are read from the installed one.
+    wchar_t exe[MAX_PATH] = { 0 };
+    DWORD size = sizeof(exe);
+    if (RegGetValueW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\Illustrator.exe",
+                     nullptr, RRF_RT_REG_SZ, nullptr, exe, &size) == ERROR_SUCCESS)
+    {
+        std::wstring path = exe;
+        const size_t windows = path.rfind(L"\\Contents\\Windows\\");
+        if (windows != std::wstring::npos) state.supportFiles = path.substr(0, windows);
+    }
     const wchar_t* exitAt = cmdLine ? wcsstr(cmdLine, L"/exit") : nullptr;
     if (exitAt != nullptr)
     {

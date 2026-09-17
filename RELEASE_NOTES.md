@@ -8,6 +8,7 @@
 - **Numbers in the document's units.** A number typed without a unit in the *Free Distort Corners* dialog is now in the document's ruler units, and the up and down arrows step one of them. Before, it was always points, even when the field beside it showed millimeters.
 - **Undo and Reset.** The dialog's *Undistort* button is now *Undo*, and holding *Alt* turns *Undo*, rather than *Cancel*, into *Reset*.
 - **Link edges.** With the link on, the other corner of the same edge takes the mirror image of each X or Y offset typed, so that edge narrows or widens and stays centered. The dialog remembers it.
+- **Illustrator's own look.** The corners dialog shows Illustrator's own link icons and its typeface, *Adobe Clean*, both read from Illustrator itself, and draws its buttons the way Illustrator's dialogs do. *Position*, *Offset*, and the link explain themselves on hover.
 
 ## 0.1.0
 

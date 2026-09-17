@@ -25,9 +25,14 @@
 
 #include <windows.h>
 #include <commctrl.h>
+#include <d2d1_3.h>
+#include <shlwapi.h>
+#include <cstring>
 #include <iterator>
+#include <string>
 
 #pragma comment(lib, "comctl32.lib")
+#pragma comment(lib, "shlwapi.lib")
 
 namespace
 {
@@ -55,7 +60,9 @@ namespace
     const int kBlockGap = 24;
     const int kEditHeight = 24;
     const int kRowHeight = 62;
-    const int kButtonWidth = 80;
+    // Adobe's own Free Distort dialog: buttons about 96 wide and 26 high.
+    const int kButtonWidth = 96;
+    const int kButtonGap = 12;
     const int kButtonHeight = 26;
     const int kClientWidth = kMargin * 2 + kBlockWidth * 2 + kBlockGap;
     const int kModeTop = kMargin + kRowHeight * 2 + 4;
@@ -80,6 +87,10 @@ namespace
         /** Alt is held, so Undo reads Reset. */
         bool altReset = false;
         HWND tooltip = nullptr;
+        /** Illustrator's link and broken-link icons, as SVG text; empty when
+            they could not be read. */
+        std::string linkIcon;
+        std::string unlinkIcon;
         fdmath::Quad previewed;
 
         int dpi = 96;
@@ -340,8 +351,58 @@ namespace
         return dpi >= 48 ? dpi : 96;
     }
 
-    HFONT MakeUiFont(int dpi)
+    /** The Support Files folder of the Illustrator this runs in, from where
+        Illustrator.exe sits, or the one the caller named; empty outside
+        Illustrator when none was named. */
+    std::wstring SupportFiles(const std::wstring& given)
     {
+        if (!given.empty()) return given;
+        wchar_t exe[MAX_PATH] = { 0 };
+        if (GetModuleFileNameW(nullptr, exe, MAX_PATH) == 0) return std::wstring();
+        const std::wstring path = exe;
+        const size_t windows = path.rfind(L"\\Contents\\Windows\\Illustrator.exe");
+        return windows == std::wstring::npos ? std::wstring() : path.substr(0, windows);
+    }
+
+    /** The copy of Adobe Clean, Illustrator's interface typeface, added for
+        this process only; empty while none is. */
+    std::wstring gHostFont;
+
+    /** Illustrator's own interface typeface, Adobe Clean, from the copy in its
+        install, at the size its dialogs use: 13 pixels at 96 dots per inch,
+        measured against the text of Adobe's Free Distort dialog. The system's
+        message font when that copy is not there. */
+    HFONT MakeUiFont(int dpi, const std::wstring& supportFiles)
+    {
+        const std::wstring folder = SupportFiles(supportFiles);
+        if (gHostFont.empty() && !folder.empty())
+        {
+            const std::wstring file = folder + L"\\Required\\UxpResources\\AdobeCleanUX\\AdobeClean-Regular.ttf";
+            if (AddFontResourceExW(file.c_str(), FR_PRIVATE, nullptr) > 0) gHostFont = file;
+        }
+        if (!gHostFont.empty())
+        {
+            LOGFONTW clean;
+            ZeroMemory(&clean, sizeof(clean));
+            wcscpy_s(clean.lfFaceName, L"Adobe Clean");
+            clean.lfHeight = -MulDiv(13, dpi, 96);
+            clean.lfCharSet = DEFAULT_CHARSET;
+            clean.lfQuality = CLEARTYPE_QUALITY;
+            const HFONT made = CreateFontIndirectW(&clean);
+            // A face name that is not installed gets a substitute silently.
+            wchar_t face[LF_FACESIZE] = { 0 };
+            const HDC screen = GetDC(nullptr);
+            if (made != nullptr && screen != nullptr)
+            {
+                const HGDIOBJ old = SelectObject(screen, made);
+                GetTextFaceW(screen, LF_FACESIZE, face);
+                SelectObject(screen, old);
+            }
+            if (screen != nullptr) ReleaseDC(nullptr, screen);
+            if (made != nullptr && wcscmp(face, L"Adobe Clean") == 0) return made;
+            if (made != nullptr) DeleteObject(made);
+        }
+
         NONCLIENTMETRICSW metrics;
         ZeroMemory(&metrics, sizeof(metrics));
         metrics.cbSize = sizeof(metrics);
@@ -387,24 +448,117 @@ namespace
         if (oldFont != nullptr) SelectObject(dc, oldFont);
     }
 
+    COLORREF Mix(COLORREF over, COLORREF under, int percent)
+    {
+        auto channel = [&](BYTE a, BYTE b) { return static_cast<BYTE>(b + (a - b) * percent / 100); };
+        return RGB(channel(GetRValue(over), GetRValue(under)), channel(GetGValue(over), GetGValue(under)),
+                   channel(GetBValue(over), GetBValue(under)));
+    }
+
+    D2D1_COLOR_F ColorOf(COLORREF c)
+    {
+        return D2D1::ColorF(GetRValue(c) / 255.0f, GetGValue(c) / 255.0f, GetBValue(c) / 255.0f);
+    }
+
+    /** Runs `draw` on a Direct2D target over `box` in `dc`, cleared to `back`,
+        in pixels, for the shapes GDI cannot smooth. Direct2D is loaded here
+        rather than linked, so the plugin names no library beyond the ones it
+        already needs. False when it could not draw. */
+    template <typename Draw>
+    bool WithDirect2D(HDC dc, const RECT& box, COLORREF back, Draw draw)
+    {
+        const HMODULE d2d = LoadLibraryW(L"d2d1.dll");
+        if (d2d == nullptr) return false;
+        typedef HRESULT (WINAPI *CreateFactoryProc)(D2D1_FACTORY_TYPE, REFIID, const D2D1_FACTORY_OPTIONS*, void**);
+        const CreateFactoryProc create = reinterpret_cast<CreateFactoryProc>(reinterpret_cast<void*>(GetProcAddress(d2d, "D2D1CreateFactory")));
+        bool drawn = false;
+        ID2D1Factory* factory = nullptr;
+        if (create != nullptr &&
+            SUCCEEDED(create(D2D1_FACTORY_TYPE_SINGLE_THREADED, __uuidof(ID2D1Factory), nullptr, reinterpret_cast<void**>(&factory))))
+        {
+            const D2D1_RENDER_TARGET_PROPERTIES props = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT,
+                D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_IGNORE), 96.0f, 96.0f);
+            ID2D1DCRenderTarget* target = nullptr;
+            if (SUCCEEDED(factory->CreateDCRenderTarget(&props, &target)))
+            {
+                if (SUCCEEDED(target->BindDC(dc, &box)))
+                {
+                    target->BeginDraw();
+                    target->Clear(ColorOf(back));
+                    const bool ok = draw(target);
+                    drawn = SUCCEEDED(target->EndDraw()) && ok;
+                }
+                target->Release();
+            }
+            factory->Release();
+        }
+        FreeLibrary(d2d);
+        return drawn;
+    }
+
+    /** A push button as Illustrator's own dialogs draw one: fully rounded, the
+        default button filled in the accent color with white text, the others
+        outlined in the text color. The square GDI button stands in when
+        Direct2D cannot draw. */
     void DrawPushButton(DialogData* dd, const DRAWITEMSTRUCT* di)
     {
         const CornerDialogColors& t = dd->theme;
         const bool pressed = (di->itemState & ODS_SELECTED) != 0;
         const bool focused = (di->itemState & ODS_FOCUS) != 0;
         const bool hot = dd->hot == static_cast<int>(di->CtlID);
-        COLORREF face = pressed ? t.controlPressed : (hot ? t.controlHot : t.control);
-        RECT rc = di->rcItem;
-        FillSolid(di->hDC, rc, face);
+        const bool primary = di->CtlID == IDOK;
+        const RECT rc = di->rcItem;
         const int line = Hairline(dd->dpi);
-        FrameThick(di->hDC, rc, di->CtlID == IDOK ? t.focusRing : t.border, line);
-        if (focused)
+        const COLORREF white = RGB(0xFF, 0xFF, 0xFF);
+
+        COLORREF fill = primary ? t.focusRing : t.background;
+        if (primary && pressed) fill = Mix(RGB(0, 0, 0), t.focusRing, 15);
+        else if (primary && hot) fill = Mix(white, t.focusRing, 12);
+        else if (pressed) fill = Mix(t.text, t.background, 25);
+        else if (hot) fill = Mix(t.text, t.background, 12);
+        const COLORREF edge = primary ? fill : (focused ? t.focusRing : t.text);
+        const COLORREF ink = primary ? white : t.text;
+
+        const bool drawn = WithDirect2D(di->hDC, rc, t.background, [&](ID2D1DCRenderTarget* target) {
+            const FLOAT w = static_cast<FLOAT>(rc.right - rc.left), h = static_cast<FLOAT>(rc.bottom - rc.top);
+            // A stroke is centered on its path, so a line of n pixels sits n/2
+            // in from the edge; a focused outline is twice as heavy.
+            const FLOAT width = static_cast<FLOAT>(line * (focused && !primary ? 2 : 1));
+            const FLOAT in = width / 2.0f;
+            const D2D1_ROUNDED_RECT pill = { { in, in, w - in, h - in }, (h - width) / 2.0f, (h - width) / 2.0f };
+            ID2D1SolidColorBrush* fillBrush = nullptr;
+            ID2D1SolidColorBrush* edgeBrush = nullptr;
+            bool ok = SUCCEEDED(target->CreateSolidColorBrush(ColorOf(fill), &fillBrush)) &&
+                      SUCCEEDED(target->CreateSolidColorBrush(ColorOf(edge), &edgeBrush));
+            if (ok)
+            {
+                target->FillRoundedRectangle(pill, fillBrush);
+                target->DrawRoundedRectangle(pill, edgeBrush, width);
+                if (focused && primary)
+                {
+                    // Inside the filled button, a white ring shows the focus.
+                    const FLOAT ringIn = static_cast<FLOAT>(line * 2) + 0.5f;
+                    const D2D1_ROUNDED_RECT ring = { { ringIn, ringIn, w - ringIn, h - ringIn }, (h - ringIn * 2) / 2.0f, (h - ringIn * 2) / 2.0f };
+                    edgeBrush->SetColor(ColorOf(white));
+                    target->DrawRoundedRectangle(ring, edgeBrush, static_cast<FLOAT>(line));
+                }
+            }
+            if (fillBrush != nullptr) fillBrush->Release();
+            if (edgeBrush != nullptr) edgeBrush->Release();
+            return ok;
+        });
+        if (!drawn)
         {
-            RECT ring = rc;
-            InflateRect(&ring, -line * 2, -line * 2);
-            FrameThick(di->hDC, ring, t.focusRing, line);
+            FillSolid(di->hDC, rc, pressed ? t.controlPressed : (hot ? t.controlHot : t.control));
+            FrameThick(di->hDC, rc, primary ? t.focusRing : t.border, line);
+            if (focused)
+            {
+                RECT ring = rc;
+                InflateRect(&ring, -line * 2, -line * 2);
+                FrameThick(di->hDC, ring, t.focusRing, line);
+            }
         }
-        DrawText(dd, di->hDC, di->hwndItem, rc, t.text, DT_CENTER);
+        DrawText(dd, di->hDC, di->hwndItem, rc, drawn ? ink : t.text, DT_CENTER);
     }
 
     /** The Preview check box and the two mode buttons, drawn alike: a box or
@@ -474,9 +628,86 @@ namespace
         }
     }
 
-    /** The link toggle: two chain links, joined and in the accent color when
-        the edges are linked, apart when they are not, the way Illustrator
-        draws its own links; then the label. */
+    /** One of Illustrator's own icons, as the SVG text in its UserInterface.aip:
+        the ones its dialogs show, read from the module Illustrator has loaded,
+        or from the install's copy outside Illustrator, so none of Adobe's
+        artwork is copied into this plugin. Empty when it is not there. */
+    std::string HostIcon(const std::wstring& supportFiles, const wchar_t* name)
+    {
+        HMODULE module = GetModuleHandleW(L"UserInterface.aip");
+        bool opened = false;
+        const std::wstring folder = module == nullptr ? SupportFiles(supportFiles) : std::wstring();
+        if (module == nullptr && !folder.empty())
+        {
+            const std::wstring library = folder + L"\\Required\\Plug-ins\\UserInterface.aip";
+            module = LoadLibraryExW(library.c_str(), nullptr, LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE);
+            opened = module != nullptr;
+        }
+        std::string svg;
+        const HRSRC found = module != nullptr ? FindResourceW(module, name, L"SVG") : nullptr;
+        const HGLOBAL loaded = found != nullptr ? LoadResource(module, found) : nullptr;
+        const void* bytes = loaded != nullptr ? LockResource(loaded) : nullptr;
+        if (bytes != nullptr) svg.assign(static_cast<const char*>(bytes), SizeofResource(module, found));
+        if (opened) FreeLibrary(module);
+        return svg;
+    }
+
+    /** Draws an icon from its SVG text into `box`, in one color, on `back`.
+        Illustrator's icons style their shapes from a stylesheet, which
+        Direct2D does not read, so the rule it sets becomes an attribute and
+        the color is given on the root. False when it could not draw. */
+    bool DrawIcon(HDC dc, const RECT& box, std::string svg, COLORREF ink, COLORREF back)
+    {
+        if (svg.empty()) return false;
+        const size_t styleStart = svg.find("<style");
+        const size_t styleEnd = svg.find("</style>");
+        if (styleStart != std::string::npos && styleEnd != std::string::npos && styleEnd > styleStart)
+            svg.erase(styleStart, styleEnd + 8 - styleStart);
+        const std::string shape = "class=\"fill\"";
+        const std::string rule = "fill-rule=\"evenodd\"";
+        for (size_t at = svg.find(shape); at != std::string::npos; at = svg.find(shape, at + rule.size()))
+            svg.replace(at, shape.size(), rule);
+        const size_t root = svg.find("<svg");
+        if (root == std::string::npos) return false;
+        // The icon's own size, 36 for an 18 pixel icon drawn at twice the
+        // size, would be taken literally and cropped; without it the view box
+        // fills the box it is drawn in.
+        for (const char* attribute : { " width=\"", " height=\"" })
+        {
+            const size_t rootEnd = svg.find('>', root);
+            const size_t at = svg.find(attribute, root);
+            const size_t close = at != std::string::npos ? svg.find('"', at + std::strlen(attribute)) : std::string::npos;
+            if (at < rootEnd && close != std::string::npos) svg.erase(at, close + 1 - at);
+        }
+        char color[32];
+        wsprintfA(color, " fill=\"#%02x%02x%02x\"", GetRValue(ink), GetGValue(ink), GetBValue(ink));
+        svg.insert(root + 4, color);
+
+        return WithDirect2D(dc, box, back, [&](ID2D1DCRenderTarget* target) {
+            ID2D1DeviceContext5* context = nullptr;
+            bool ok = false;
+            IStream* const stream = SHCreateMemStream(reinterpret_cast<const BYTE*>(svg.data()), static_cast<UINT>(svg.size()));
+            if (stream != nullptr && SUCCEEDED(target->QueryInterface(&context)))
+            {
+                ID2D1SvgDocument* document = nullptr;
+                const D2D1_SIZE_F size = { static_cast<FLOAT>(box.right - box.left), static_cast<FLOAT>(box.bottom - box.top) };
+                if (SUCCEEDED(context->CreateSvgDocument(stream, size, &document)))
+                {
+                    context->DrawSvgDocument(document);
+                    document->Release();
+                    ok = true;
+                }
+                context->Release();
+            }
+            if (stream != nullptr) stream->Release();
+            return ok;
+        });
+    }
+
+    /** The link toggle, drawn as Illustrator draws the one that links bleed
+        values in Document Setup: its own broken-link icon when off, and its
+        link icon on a pressed face when on; then the label. Two chain links of
+        this plugin's own stand in when Illustrator's icons cannot be read. */
     void DrawLink(DialogData* dd, const DRAWITEMSTRUCT* di, bool on)
     {
         const CornerDialogColors& t = dd->theme;
@@ -486,24 +717,35 @@ namespace
         FillSolid(di->hDC, rc, t.background);
         const int line = Hairline(dd->dpi);
 
-        const int side = Px(16, dd->dpi);
+        const int side = rc.bottom - rc.top;
         const int left = rc.left;
-        const int cx = left + side / 2, cy = (rc.top + rc.bottom) / 2;
-        const int w = Px(7, dd->dpi), linkHeight = Px(9, dd->dpi), reach = Px(2, dd->dpi);
-        // Joined: each link reaches past the middle into the other. Apart: a
-        // gap between them.
-        const int topBottom = on ? cy + reach : cy - reach - 1;
-        const int bottomTop = on ? cy - reach : cy + reach + 1;
-        const COLORREF ink = on ? t.focusRing : (hot ? t.editText : t.text);
-        const HPEN pen = CreatePen(PS_SOLID, line * 2, ink);
-        const HGDIOBJ oldPen = SelectObject(di->hDC, pen);
-        const HGDIOBJ oldBrush = SelectObject(di->hDC, GetStockObject(HOLLOW_BRUSH));
-        const int round = Px(5, dd->dpi);
-        RoundRect(di->hDC, cx - w / 2, topBottom - linkHeight, cx + w / 2 + 1, topBottom, round, round);
-        RoundRect(di->hDC, cx - w / 2, bottomTop, cx + w / 2 + 1, bottomTop + linkHeight, round, round);
-        SelectObject(di->hDC, oldBrush);
-        SelectObject(di->hDC, oldPen);
-        DeleteObject(pen);
+        RECT face = { left, rc.top, left + side, rc.bottom };
+        const COLORREF faceColor = on ? t.controlPressed : (hot ? t.controlHot : t.background);
+        FillSolid(di->hDC, face, faceColor);
+        const int icon = Px(18, dd->dpi);
+        RECT iconBox = { left + (side - icon) / 2, rc.top + (side - icon) / 2, 0, 0 };
+        iconBox.right = iconBox.left + icon;
+        iconBox.bottom = iconBox.top + icon;
+        // Illustrator draws its icons at 65 percent of the text color.
+        const COLORREF iconInk = Mix(hot || on ? t.editText : t.text, faceColor, 65);
+        if (!DrawIcon(di->hDC, iconBox, on ? dd->linkIcon : dd->unlinkIcon, iconInk, faceColor))
+        {
+            const int cx = left + side / 2, cy = (rc.top + rc.bottom) / 2;
+            const int w = Px(7, dd->dpi), linkHeight = Px(9, dd->dpi), reach = Px(2, dd->dpi);
+            // Joined: each link reaches past the middle into the other. Apart:
+            // a gap between them.
+            const int topBottom = on ? cy + reach : cy - reach - 1;
+            const int bottomTop = on ? cy - reach : cy + reach + 1;
+            const HPEN pen = CreatePen(PS_SOLID, line * 2, iconInk);
+            const HGDIOBJ oldPen = SelectObject(di->hDC, pen);
+            const HGDIOBJ oldBrush = SelectObject(di->hDC, GetStockObject(HOLLOW_BRUSH));
+            const int round = Px(5, dd->dpi);
+            RoundRect(di->hDC, cx - w / 2, topBottom - linkHeight, cx + w / 2 + 1, topBottom, round, round);
+            RoundRect(di->hDC, cx - w / 2, bottomTop, cx + w / 2 + 1, bottomTop + linkHeight, round, round);
+            SelectObject(di->hDC, oldBrush);
+            SelectObject(di->hDC, oldPen);
+            DeleteObject(pen);
+        }
 
         RECT label = rc;
         label.left = left + side + Px(6, dd->dpi);
@@ -568,16 +810,18 @@ namespace
                 // With the mode buttons, because it changes what a typed value
                 // does, and labeled, because a chain alone among eight fields
                 // read as belonging to whichever label it sat next to.
-                const HWND link = Make(hwnd, inst, L"BUTTON", L"Link edges", WS_TABSTOP | BS_OWNERDRAW,
-                                       right - kLinkWidth, kModeTop, kLinkWidth, 22, kIdLink, dpi);
+                Make(hwnd, inst, L"BUTTON", L"Link edges", WS_TABSTOP | BS_OWNERDRAW,
+                     right - kLinkWidth, kModeTop, kLinkWidth, 22, kIdLink, dpi);
+                dd->linkIcon = HostIcon(dd->state->supportFiles, L"S_LINK_MD_N_AT_2X");
+                dd->unlinkIcon = HostIcon(dd->state->supportFiles, L"S_UNLINK_MD_N_AT_2X");
                 Make(hwnd, inst, L"BUTTON", L"Undo", WS_TABSTOP | BS_OWNERDRAW,
-                     right - kButtonWidth * 3 - 16, kButtonsTop, kButtonWidth, kButtonHeight, kIdUndo, dpi);
+                     right - kButtonWidth * 3 - kButtonGap * 2, kButtonsTop, kButtonWidth, kButtonHeight, kIdUndo, dpi);
                 Make(hwnd, inst, L"BUTTON", L"Cancel", WS_TABSTOP | BS_OWNERDRAW,
-                     right - kButtonWidth * 2 - 8, kButtonsTop, kButtonWidth, kButtonHeight, IDCANCEL, dpi);
+                     right - kButtonWidth * 2 - kButtonGap, kButtonsTop, kButtonWidth, kButtonHeight, IDCANCEL, dpi);
                 Make(hwnd, inst, L"BUTTON", L"OK", WS_TABSTOP | BS_OWNERDRAW,
                      right - kButtonWidth, kButtonsTop, kButtonWidth, kButtonHeight, IDOK, dpi);
 
-                dd->font = MakeUiFont(dpi);
+                dd->font = MakeUiFont(dpi, dd->state->supportFiles);
                 if (dd->font != nullptr)
                     EnumChildWindows(hwnd, [](HWND child, LPARAM font) -> BOOL {
                         SendMessageW(child, WM_SETFONT, static_cast<WPARAM>(font), TRUE);
@@ -593,15 +837,24 @@ namespace
                                               CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, hwnd, nullptr, inst, nullptr);
                 if (dd->tooltip != nullptr)
                 {
-                    TOOLINFOW tip;
-                    ZeroMemory(&tip, sizeof(tip));
-                    tip.cbSize = sizeof(tip);
-                    tip.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
-                    tip.hwnd = hwnd;
-                    tip.uId = reinterpret_cast<UINT_PTR>(link);
-                    tip.lpszText = const_cast<wchar_t*>(L"Link edges: the other corner of the same edge takes the mirror image of each X or Y offset, so the edge stays centered");
-                    SendMessageW(dd->tooltip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&tip));
+                    const struct { int id; const wchar_t* text; } tips[] = {
+                        { kIdPosition, L"Each field is where the corner is on Illustrator's rulers." },
+                        { kIdOffset, L"Each field is how far the corner is from where it sits with no distortion." },
+                        { kIdLink, L"The other corner of the same edge takes the mirror image of each X or Y offset, so the edge stays centered." },
+                    };
+                    for (const auto& entry : tips)
+                    {
+                        TOOLINFOW tip;
+                        ZeroMemory(&tip, sizeof(tip));
+                        tip.cbSize = sizeof(tip);
+                        tip.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
+                        tip.hwnd = hwnd;
+                        tip.uId = reinterpret_cast<UINT_PTR>(GetDlgItem(hwnd, entry.id));
+                        tip.lpszText = const_cast<wchar_t*>(entry.text);
+                        SendMessageW(dd->tooltip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&tip));
+                    }
                     SendMessageW(dd->tooltip, TTM_SETMAXTIPWIDTH, 0, Px(320, dpi));
+                    if (dd->font != nullptr) SendMessageW(dd->tooltip, WM_SETFONT, reinterpret_cast<WPARAM>(dd->font), FALSE);
                 }
 
                 ShowAll(dd);
@@ -895,6 +1148,11 @@ bool RunCornerDialog(CornerDialogHost& host, CornerDialogState& state)
 
 void ShutdownCornerDialog()
 {
+    if (!gHostFont.empty())
+    {
+        RemoveFontResourceExW(gHostFont.c_str(), FR_PRIVATE, nullptr);
+        gHostFont.clear();
+    }
     if (!gClassRegistered) return;
     UnregisterClassW(kClassName, gClassInstance);
     gClassRegistered = false;

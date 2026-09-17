@@ -1,15 +1,15 @@
-FreeDistort+ -- the built artifact, 2026-09-14 20:50
+FreeDistort+ -- the built artifact, 2026-09-17 16:47
 Toolchain: MSVC 14.44.35207; Adobe Illustrator 2026 SDK
-Commit:    2c032d8223c456cc0c1e852eb0a44ff0bdde92e6
+Commit:    aad00fa64400b0e3ab50c63949d45d7d6cf76bfd
 [PASS] Debug builds with no warnings and no errors: 0 warnings, 0 errors
 [PASS] Release builds with no warnings and no errors: 0 warnings, 0 errors
 [PASS] the Release build produced a plugin: build\Release\FreeDistortPlus.aip
-File version: 0.1.0; product FreeDistort+; company VulpesNexus
-Size:         338944 bytes
-SHA-256:      D379278F154BE570A038DDE8F3084665443E361A943AD58BD1C417595E6E53A7
+File version: 0.2.0; product FreeDistort+; company VulpesNexus
+Size:         257536 bytes
+SHA-256:      22C50E64E5C5C3080E2D17A0D77A6B7E47F1FA6378FA106D570BDD5C999E7084
 [PASS] the binary does not claim Adobe as its publisher: CompanyName is VulpesNexus
 [PASS] the binary names its own product: ProductName is FreeDistort+
-[PASS] the binary carries a release version, with no development suffix: FileVersion is 0.1.0
+[PASS] the binary carries a release version, with no development suffix: FileVersion is 0.2.0
 [PASS] Release links the retail C runtime, not the debug one: links MSVCP140.DLL, VCRUNTIME140.DLL
 [PASS] no path from the build machine is embedded: none found
 [PASS] the symbol reference is a bare file name: symbol references: FreeDistortPlus.pdb

@@ -4,7 +4,7 @@ build	release build	Release builds with no warnings and no errors	the artifact i
 build	release build	the Release build produced a plugin	the artifact is fit to ship	build\Release\FreeDistortPlus.aip	PASS
 build	release build	the binary does not claim Adobe as its publisher	the artifact is fit to ship	CompanyName is VulpesNexus	PASS
 build	release build	the binary names its own product	the artifact is fit to ship	ProductName is FreeDistort+	PASS
-build	release build	the binary carries a release version, with no development suffix	the artifact is fit to ship	FileVersion is 0.1.0	PASS
+build	release build	the binary carries a release version, with no development suffix	the artifact is fit to ship	FileVersion is 0.2.0	PASS
 build	release build	Release links the retail C runtime, not the debug one	the artifact is fit to ship	links MSVCP140.DLL, VCRUNTIME140.DLL	PASS
 build	release build	no path from the build machine is embedded	the artifact is fit to ship	none found	PASS
 build	release build	the symbol reference is a bare file name	the artifact is fit to ship	symbol references: FreeDistortPlus.pdb	PASS
