@@ -83,7 +83,26 @@ function Stop-Ai {
         Start-Sleep -Milliseconds 500
     }
     if (Get-Process Illustrator -ErrorAction SilentlyContinue) { throw 'Illustrator did not quit.' }
+    Invoke-WorkspaceGuard Restore
     'Illustrator stopped.'
+}
+
+function Invoke-WorkspaceGuard {
+    <#
+    .SYNOPSIS
+        Keeps a scripted Illustrator session from changing the user's workspace.
+    .DESCRIPTION
+        Illustrator saves its window placement and panel layout when it quits,
+        so a session launched minimized and then quit leaves that window, with
+        the panels reflowed to fit, as the user's layout. Start-Ai snapshots
+        the workspace before it launches Illustrator and Stop-Ai puts it back
+        after the quit. The guard lives outside this repository, in the
+        development workspace's tools; where it is absent, this does nothing.
+    #>
+    param([Parameter(Mandatory = $true)][ValidateSet('Save', 'Restore')][string] $Action)
+
+    $guard = Join-Path $PSScriptRoot '..\..\.workspace\tools\adobe-workspace-guard.ps1'
+    if (Test-Path -LiteralPath $guard) { & $guard $Action -App Illustrator | Out-Null }
 }
 
 function Wait-AiReady {
@@ -114,7 +133,10 @@ function Start-Ai {
     # process inherits its working directory, and Illustrator's helpers
     # (CEPHtmlEngine, the crash processor) outlive it holding whatever folder
     # the caller was in, which then cannot be renamed.
-    if (-not (Get-Process Illustrator -ErrorAction SilentlyContinue)) { Start-Process $Exe -WindowStyle Minimized -WorkingDirectory (Split-Path -Parent $Exe) }
+    if (-not (Get-Process Illustrator -ErrorAction SilentlyContinue)) {
+        Invoke-WorkspaceGuard Save
+        Start-Process $Exe -WindowStyle Minimized -WorkingDirectory (Split-Path -Parent $Exe)
+    }
     if (-not (Wait-AiReady)) { throw 'Illustrator started but never became ready to run a script.' }
     'Illustrator running.'
 }
