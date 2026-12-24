@@ -178,6 +178,8 @@ switch ($Phase) {
         if (-not (Test-Path (Join-Path $repo 'build\Release\FreeDistortPlus.aip'))) {
             throw 'Build the plugin first: this probe takes it out of the plugin folder and reinstalls it from build\Release.'
         }
+        $folder = Get-AiAdditionalPluginFolder
+        if (-not $folder) { throw "Illustrator's Additional Plug-ins Folder is not set." }
         Phase-Author
         Save-All
         Stop-Ai | Out-Null
@@ -189,12 +191,16 @@ switch ($Phase) {
             Save-All
         }
         finally {
+            # Copied here rather than by install.ps1, which refuses while Illustrator
+            # runs, and one that hangs never quits. This one started without the
+            # plugin, so it does not hold the file.
+            [IO.File]::Copy((Join-Path $repo 'build\Release\FreeDistortPlus.aip'), (Join-Path $folder 'FreeDistortPlus.aip'), $true)
             if (Get-Process Illustrator -ErrorAction SilentlyContinue) { try { Stop-Ai | Out-Null } catch { } }
             # A crashing Illustrator lingers while Windows writes its dump.
             $deadline = (Get-Date).AddMinutes(4)
             while ((Get-Process Illustrator -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
-            & (Join-Path $PSScriptRoot 'install.ps1') | Out-Null
         }
+        if (Get-Process Illustrator -ErrorAction SilentlyContinue) { throw 'Illustrator did not quit.' }
         Start-Ai | Out-Null
         Phase-Return
     }
