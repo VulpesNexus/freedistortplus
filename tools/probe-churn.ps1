@@ -61,7 +61,10 @@ for ($cycle = 1; $cycle -le $CyclesPerArm; $cycle++) {
             $outcome = 'CRASHED: ' + ($_.Exception.Message -replace "`r?`n", ' ')
             $crashes[$arm]++
             Start-Sleep -Seconds 5
-            if (Get-Process Illustrator -ErrorAction SilentlyContinue) { Stop-Process -Name Illustrator -Force; Start-Sleep -Seconds 3 }
+            # Only the Illustrator Start-Ai launches: another version may be
+            # open beside it, with somebody's work in it.
+            $left = @(Get-Process Illustrator -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\Adobe Illustrator 2026\*' })
+            if ($left.Count) { $left | Stop-Process -Force; Start-Sleep -Seconds 3 }
             Start-Ai | Out-Null
         }
         Add-ProbeResult -Group $arm -Case ("cycle {0}" -f $cycle) -Observed ("{0}; {1}" -f $outcome, ($active -replace "`t", ' ')) -Status 'MEASURED'

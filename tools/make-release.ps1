@@ -47,7 +47,10 @@ if (-not ([IO.File]::ReadAllText($buildRecord) -match [regex]::Escape($hash))) {
 $installed = $null
 $folder = Get-AiAdditionalPluginFolder
 if ($folder) { $installed = Join-Path $folder 'FreeDistortPlus.aip' }
-if ($installed -and (Test-Path $installed) -and (Get-FileHash $installed -Algorithm SHA256).Hash -ne $hash) {
+if (-not $installed -or -not (Test-Path $installed)) {
+    throw 'FreeDistortPlus.aip is not installed in the Additional Plug-ins Folder, so nothing shows that the host evidence describes this binary. Run tools\install.ps1 and the suite again.'
+}
+if ((Get-FileHash $installed -Algorithm SHA256).Hash -ne $hash) {
     throw 'The installed FreeDistortPlus.aip is not this binary, so the host evidence describes a different one.'
 }
 
@@ -87,7 +90,7 @@ $stale = @(Get-ChildItem $evidence -File | Where-Object {
 })
 if ($stale.Count -gt 0) {
     $stale | ForEach-Object { Write-Output ("  stale: {0}  written {1}" -f $_.Name, $_.LastWriteTime.ToString('yyyy-MM-dd HH:mm')) }
-    throw ("{0} evidence file(s) predate the build record, so they describe a binary this archive does not contain. Run those probes again." -f $stale.Count)
+    throw ("{0} the build record, so {1} a binary this archive does not contain. Run the probes again." -f (Format-Count $stale.Count 'evidence file predates' 'evidence files predate'), $(if ($stale.Count -eq 1) { 'it describes' } else { 'they describe' }))
 }
 # A capture of a window that did not paint is one flat color, and it is still
 # a fresh file. PrintWindow gave exactly that for the document view while the
@@ -109,18 +112,18 @@ $blank = @(foreach ($png in Get-ChildItem (Join-Path $evidence '*.png')) {
 })
 if ($blank.Count -gt 0) {
     $blank | ForEach-Object { Write-Output ("  blank: " + $_) }
-    throw ("{0} capture(s) are a single flat color: the window did not paint. Capture again with Illustrator's window not minimized." -f $blank.Count)
+    throw ("{0}: the window did not paint. Capture again with Illustrator's window not minimized." -f (Format-Count $blank.Count 'capture is a single flat color' 'captures are a single flat color'))
 }
 $failed = @()
 foreach ($file in Get-ChildItem (Join-Path $evidence '*.tsv')) {
     $rows = @(Import-Csv -Path $file.FullName -Delimiter "`t")
     if ($rows.Count -and ($rows[0].PSObject.Properties.Name -contains 'status')) {
-        $failed += @($rows | Where-Object { $_.status -eq 'FAIL' } | ForEach-Object { '{0}: {1}' -f $file.BaseName, $_.case })
+        $failed += @($rows | Where-Object { @('FAIL', 'ERROR') -contains $_.status } | ForEach-Object { '{0}: {1}' -f $file.BaseName, $_.case })
     }
 }
 if ($failed.Count -gt 0) {
     $failed | Select-Object -First 10 | ForEach-Object { Write-Output ("  FAIL " + $_) }
-    throw ("{0} check(s) failed against this binary." -f $failed.Count)
+    throw ("{0} failed against this binary." -f (Format-Count $failed.Count 'check' 'checks'))
 }
 Write-Output 'Evidence checked: every result postdates the build, and none failed.'
 

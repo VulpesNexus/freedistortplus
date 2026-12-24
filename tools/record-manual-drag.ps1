@@ -61,7 +61,7 @@ Say "tool messages: $messages"
 Say ("preview: {0}" -f (Field $status 'last preview'))
 $m = [regex]::Match($messages, 'down (\d+) drag (\d+) up (\d+)')
 $downs = [int] $m.Groups[1].Value; $moves = [int] $m.Groups[2].Value; $ups = [int] $m.Groups[3].Value
-Check 'a real drag through Illustrator''s own tool dispatch reaches the editor' ("{0} press(es), as many releases, many drag events" -f $drags) $messages ($downs -eq $drags -and $ups -eq $downs -and $moves -gt 10)
+Check 'a real drag through Illustrator''s own tool dispatch reaches the editor' ("{0}, as many releases, many drag events" -f (Format-Count $drags 'press' 'presses')) $messages ($downs -eq $drags -and $ups -eq $downs -and $moves -gt 10)
 Check 'a real drag begins with a preview captured before the mouse-down' 'a preview of the art, captured before the drag' (Field $status 'last preview') ((Field $status 'last preview') -like 'preview of *(captured before the drag)')
 
 $undo = Send-AiMessage 'undo count'
@@ -77,7 +77,7 @@ $moved = 0
 $a = [regex]::Matches($DestinationBefore, '-?[0-9.]+') | ForEach-Object { $_.Value }
 $b = [regex]::Matches($committed, '-?[0-9.]+') | ForEach-Object { $_.Value }
 for ($i = 0; $i -lt 8; $i += 2) { if ($a[$i] -ne $b[$i] -or $a[$i + 1] -ne $b[$i + 1]) { $moved++ } }
-Check 'a real drag commits its corners, at the pointer''s own coordinates, unrounded' 'one corner moved, or two for a mode that moves a partner' ("{0}; {1} corners moved (drawing {2})" -f $committed, $moved, $drawn) ($moved -ge 1 -and $moved -le 2)
+Check 'a real drag commits its corners, at the pointer''s own coordinates, unrounded' 'one corner moved, or two for a mode that moves a partner' ("{0}; {1} moved (drawing {2})" -f $committed, (Format-Count $moved 'corner' 'corners'), $drawn) ($moved -ge 1 -and $moved -le 2)
 
 Reported 'the magenta preview outline follows a real drag' $PreviewFollowed
 Reported 'Adobe''s fill updates when a real drag is released' $FillOnRelease

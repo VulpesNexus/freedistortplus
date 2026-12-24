@@ -90,11 +90,11 @@ function Stop-Ai {
 function Invoke-WorkspaceGuard {
     <#
     .SYNOPSIS
-        Keeps a scripted Illustrator session from changing the user's workspace.
+        Keeps a scripted Illustrator session from changing the saved workspace.
     .DESCRIPTION
         Illustrator saves its window placement and panel layout when it quits,
         so a session launched minimized and then quit leaves that window, with
-        the panels reflowed to fit, as the user's layout. Start-Ai snapshots
+        the panels reflowed to fit, as the saved layout. Start-Ai snapshots
         the workspace before it launches Illustrator and Stop-Ai puts it back
         after the quit. The guard lives outside this repository, in the
         development workspace's tools; where it is absent, this does nothing.
@@ -255,6 +255,8 @@ function Format-AiNumber {
     param([Parameter(Mandatory, Position = 0)] [double] $Value)
     $Value.ToString('R', [Globalization.CultureInfo]::InvariantCulture)
 }
+
+function Format-Count([int] $Count, [string] $One, [string] $Many) { '{0} {1}' -f $Count, $(if ($Count -eq 1) { $One } else { $Many }) }
 
 #  Keeping the machine out of the evidence. Every transcript and result file
 #  is written through Hide-Personal, so a path that arrives from a compiler, a

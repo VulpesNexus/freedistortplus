@@ -175,15 +175,26 @@ switch ($Phase) {
     'absent' { Phase-Absent }
     'return' { Phase-Return }
     'all' {
+        if (-not (Test-Path (Join-Path $repo 'build\Release\FreeDistortPlus.aip'))) {
+            throw 'Build the plugin first: this probe takes it out of the plugin folder and reinstalls it from build\Release.'
+        }
         Phase-Author
         Save-All
         Stop-Ai | Out-Null
-        & (Join-Path $PSScriptRoot 'install.ps1') -Uninstall | Out-Null
-        Start-Ai | Out-Null
-        Phase-Absent
-        Save-All
-        Stop-Ai | Out-Null
-        & (Join-Path $PSScriptRoot 'install.ps1') | Out-Null
+        # The plugin goes back whatever happens in between, a crash included.
+        try {
+            & (Join-Path $PSScriptRoot 'install.ps1') -Uninstall | Out-Null
+            Start-Ai | Out-Null
+            Phase-Absent
+            Save-All
+        }
+        finally {
+            if (Get-Process Illustrator -ErrorAction SilentlyContinue) { try { Stop-Ai | Out-Null } catch { } }
+            # A crashing Illustrator lingers while Windows writes its dump.
+            $deadline = (Get-Date).AddMinutes(4)
+            while ((Get-Process Illustrator -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
+            & (Join-Path $PSScriptRoot 'install.ps1') | Out-Null
+        }
         Start-Ai | Out-Null
         Phase-Return
     }

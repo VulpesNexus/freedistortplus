@@ -114,8 +114,8 @@ if (Test-Path $dumpbin) {
     }
 }
 
-Check 'the working tree was clean when it was built' ($dirty.Count -eq 0) ("{0} uncommitted change(s)" -f $dirty.Count)
+Check 'the working tree was clean when it was built' ($dirty.Count -eq 0) (Format-Count $dirty.Count 'uncommitted change' 'uncommitted changes')
 
 Save-ProbeResults -Path ($outPath -replace '\.txt$', '.tsv')
 Save-ProbeTranscript -Path $outPath -Lines $log
-if ($script:failed -gt 0) { throw ("{0} build check(s) failed." -f $script:failed) }
+if ($script:failed -gt 0) { throw ("{0} failed." -f (Format-Count $script:failed 'build check' 'build checks')) }
