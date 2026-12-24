@@ -12,7 +12,6 @@
 .EXAMPLE
     .\tools\install.ps1
     .\tools\install.ps1 -Year 2027
-    .\tools\install.ps1 -Year 2027 -Binary build\2027\Release\FreeDistortPlus.aip
     .\tools\install.ps1 -Uninstall
 #>
 [CmdletBinding()]
@@ -21,13 +20,12 @@ param(
     [string] $Configuration = 'Release',
     [string] $PluginFolder,
     # Which Illustrator, when -PluginFolder is not given: the one the other
-    # tools drive, which is 2026 unless AI_GENERATION says otherwise. The same
-    # build loads in both.
+    # tools drive, which is 2026 unless AI_GENERATION says otherwise. It gets
+    # the build made with its own year's SDK.
     [ValidateSet(2026, 2027)]
     [int] $Year = $(if ($env:AI_GENERATION) { 1996 + [int] $env:AI_GENERATION } else { 2026 }),
     [switch] $Uninstall,
-    # Another build than build\<configuration>\FreeDistortPlus.aip, such as
-    # one that build.ps1 -Year made.
+    # Another file than build\<year>\<configuration>\FreeDistortPlus.aip.
     [string] $Binary
 )
 
@@ -55,8 +53,8 @@ if ($Uninstall) {
 }
 
 $repo = Split-Path -Parent $PSScriptRoot
-$source = if ($Binary) { (Resolve-Path -LiteralPath $Binary).ProviderPath } else { Join-Path $repo "build\$Configuration\FreeDistortPlus.aip" }
+$source = if ($Binary) { (Resolve-Path -LiteralPath $Binary).ProviderPath } else { Join-Path $repo "build\$Year\$Configuration\FreeDistortPlus.aip" }
 if (-not (Test-Path $source)) { throw 'Build the plugin first: tools\build.ps1' }
 [System.IO.File]::Copy($source, $target, $true)
 $hash = (Get-FileHash $target -Algorithm SHA256).Hash
-Write-Output ("Installed FreeDistortPlus.aip ({0}), SHA-256 {1}." -f $(if ($Binary) { Hide-Personal $source } else { $Configuration }), $hash)
+Write-Output ("Installed FreeDistortPlus.aip ({0}), SHA-256 {1}." -f $(if ($Binary) { Hide-Personal $source } else { "$Year, $Configuration" }), $hash)

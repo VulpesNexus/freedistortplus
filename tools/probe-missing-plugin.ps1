@@ -33,7 +33,7 @@ $ErrorActionPreference = 'Stop'
 # Before the plugin is taken out, not after.
 Assert-NoOtherAi
 $repo = Split-Path -Parent $PSScriptRoot
-$evidence = Join-Path $repo 'docs\evidence'
+$evidence = Get-EvidenceFolder
 $state = Join-Path ([IO.Path]::GetTempPath()) 'fdp-probes'
 $null = New-Item -ItemType Directory -Force -Path $state
 $docPath = Join-Path $state 'fdp-missing.ai'
@@ -177,11 +177,14 @@ switch ($Phase) {
     'absent' { Phase-Absent }
     'return' { Phase-Return }
     'all' {
-        if (-not (Test-Path (Join-Path $repo 'build\Release\FreeDistortPlus.aip'))) {
-            throw 'Build the plugin first: this probe takes it out of the plugin folder and reinstalls it from build\Release.'
-        }
         $folder = Get-AiAdditionalPluginFolder
         if (-not $folder) { throw "Illustrator's Additional Plug-ins Folder is not set." }
+        # The copy it puts back has to be the one it takes out.
+        $built = Join-Path $repo ('build\{0}\Release\FreeDistortPlus.aip' -f (1996 + $script:AiGeneration))
+        $installed = Join-Path $folder 'FreeDistortPlus.aip'
+        if (-not (Test-Path $built) -or -not (Test-Path $installed) -or (Get-FileHash $built).Hash -ne (Get-FileHash $installed).Hash) {
+            throw ('The installed plugin is not build\{0}\Release\FreeDistortPlus.aip, which this probe puts back after taking the plugin out. Run tools\install.ps1 first.' -f (1996 + $script:AiGeneration))
+        }
         Phase-Author
         Save-All
         Stop-Ai | Out-Null
@@ -196,7 +199,7 @@ switch ($Phase) {
             # Copied here rather than by install.ps1, which refuses while Illustrator
             # runs, and one that hangs never quits. This one started without the
             # plugin, so it does not hold the file.
-            [IO.File]::Copy((Join-Path $repo 'build\Release\FreeDistortPlus.aip'), (Join-Path $folder 'FreeDistortPlus.aip'), $true)
+            [IO.File]::Copy($built, $installed, $true)
             if (Get-AiProcess) { try { Stop-Ai | Out-Null } catch { } }
             # A crashing Illustrator lingers while Windows writes its dump.
             $deadline = (Get-Date).AddMinutes(4)

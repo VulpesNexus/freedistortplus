@@ -13,18 +13,28 @@
 
     Run it first when preparing a release, from a clean working tree: it
     rebuilds, and every other evidence file has to postdate the record it
-    writes (tools/make-release.ps1 checks). Writes docs/evidence/build.txt and
-    build.tsv.
+    writes (tools/make-release.ps1 checks). Run it once with each year's SDK:
+    the plugin goes into build/<year>, and the record, build.txt and build.tsv,
+    into docs/evidence for 2026 and docs/evidence/2027 for 2027.
 #>
 [CmdletBinding()]
-param([string] $SdkRoot = $env:AI_SDK_ROOT)
+param(
+    [string] $SdkRoot = $env:AI_SDK_ROOT,
+    # Which Illustrator the build is for; 0 takes the SDK's word for it.
+    [ValidateSet(0, 2026, 2027)]
+    [int] $Year = 0
+)
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'ai.ps1')
 
 $repo = Split-Path -Parent $PSScriptRoot
-$outPath = Join-Path $repo 'docs\evidence\build.txt'
 if (-not $SdkRoot) { throw 'Set AI_SDK_ROOT, or pass -SdkRoot, to point at your copy of the Adobe Illustrator SDK.' }
+$sdkYear = Get-AiSdkYear $SdkRoot
+if (-not $sdkYear) { throw 'The SDK does not say which Illustrator it is for.' }
+if ($Year -and $sdkYear -ne $Year) { throw "The SDK is the one for Illustrator $sdkYear, not $Year." }
+$Year = $sdkYear
+$outPath = Join-Path (Get-EvidenceFolder $Year) 'build.txt'
 
 $log = New-Object Collections.Generic.List[string]
 function Note([string] $line) { $log.Add($line); Write-Output $line }
@@ -39,16 +49,17 @@ function Check([string] $name, [bool] $ok, [string] $detail) {
 Start-ProbeResults -Probe 'build'
 $toolchain = Get-VcToolchain
 Note ('FreeDistort+ -- the built artifact, {0}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm'))
-Note ("Toolchain: MSVC {0}; Adobe Illustrator {1} SDK" -f $toolchain.Version, (Get-AiSdkYear $SdkRoot))
+Note ("Toolchain: MSVC {0}; Adobe Illustrator {1} SDK" -f $toolchain.Version, $Year)
 
 # Which source this artifact came from. A binary nobody can trace to a commit
-# cannot be rebuilt or explained.
+# cannot be rebuilt or explained. The records this script writes do not count
+# as changes: the first edition's is there when the second one is built.
 $commit = (& git -C $repo rev-parse HEAD 2>$null)
-$dirty = @(& git -C $repo status --porcelain 2>$null)
+$dirty = @(& git -C $repo status --porcelain -- . ':(exclude)docs/evidence/build.t*' ':(exclude)docs/evidence/2027/build.t*' 2>$null)
 Note ("Commit:    {0}{1}" -f $commit, $(if ($dirty.Count) { ' (working tree not clean)' } else { '' }))
 
 foreach ($configuration in @('Debug', 'Release')) {
-    $output = & $toolchain.MSBuild (Join-Path $repo 'plugin\FreeDistortPlus.vcxproj') "/p:Configuration=$configuration" '/p:Platform=x64' '/v:minimal' '/nologo' '/nodeReuse:false' "/p:AISDKRoot=$SdkRoot" '/t:Rebuild' 2>&1
+    $output = & $toolchain.MSBuild (Join-Path $repo 'plugin\FreeDistortPlus.vcxproj') "/p:Configuration=$configuration" '/p:Platform=x64' '/v:minimal' '/nologo' '/nodeReuse:false' "/p:AISDKRoot=$SdkRoot" "/p:FDPYear=$Year" '/t:Rebuild' 2>&1
     $warnings = @($output | Where-Object { $_ -match ': warning ' })
     $errors = @($output | Where-Object { $_ -match ': error ' })
     Check ("{0} builds with no warnings and no errors" -f $configuration) (($LASTEXITCODE -eq 0) -and ($warnings.Count -eq 0) -and ($errors.Count -eq 0)) ("{0} warnings, {1} errors" -f $warnings.Count, $errors.Count)
@@ -56,8 +67,8 @@ foreach ($configuration in @('Debug', 'Release')) {
 }
 
 # Release last, so the binary on disk is the one inspected below.
-$binary = Join-Path $repo 'build\Release\FreeDistortPlus.aip'
-Check 'the Release build produced a plugin' (Test-Path $binary) 'build\Release\FreeDistortPlus.aip'
+$binary = Join-Path $repo "build\$Year\Release\FreeDistortPlus.aip"
+Check 'the Release build produced a plugin' (Test-Path $binary) "build\$Year\Release\FreeDistortPlus.aip"
 if (-not (Test-Path $binary)) {
     Save-ProbeResults -Path ($outPath -replace '\.txt$', '.tsv')
     Save-ProbeTranscript -Path $outPath -Lines $log
@@ -105,7 +116,8 @@ if (Test-Path $dumpbin) {
     $unexpected = @($ours | Where-Object { $_ -notmatch $system -and $_ -notmatch '^api-ms-win-crt-' -and $_ -notmatch '^(MSVCP140|VCRUNTIME140)(_\w+)?\.dll$' })
     Check 'nothing is linked but Windows and the C runtime' ($unexpected.Count -eq 0) $(if ($unexpected.Count -eq 0) { 'no SDK, developer, or test-harness DLL is named' } else { 'unexpected: ' + ($unexpected -join ', ') })
 
-    $hostExe = $script:AiExe
+    # The Illustrator this edition is for, whichever one the tools drive.
+    $hostExe = $script:AiExe -replace 'Illustrator \d{4}', "Illustrator $Year"
     if (Test-Path $hostExe) {
         $needed = @($ours | Where-Object { $_ -match '^(MSVCP140|VCRUNTIME140)(_\w+)?\.dll$' })
         $hostNeeds = @((& $dumpbin /dependents $hostExe) -match '^\s+\S+\.dll\s*$' | ForEach-Object { $_.Trim() })

@@ -21,7 +21,7 @@ $ErrorActionPreference = 'Stop'
 Assert-NoOtherAi
 
 if (-not $SkipBuild) {
-    & (Join-Path $PSScriptRoot 'build.ps1') -Configuration $Configuration -SdkRoot $SdkRoot | Select-Object -Last 1
+    & (Join-Path $PSScriptRoot 'build.ps1') -Configuration $Configuration -SdkRoot $SdkRoot -Year (1996 + $script:AiGeneration) | Select-Object -Last 1
 }
 Stop-Ai
 & (Join-Path $PSScriptRoot 'install.ps1') -Configuration $Configuration

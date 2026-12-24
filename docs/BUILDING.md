@@ -19,9 +19,7 @@ $env:AI_SDK_ROOT = "<path to>\Adobe Illustrator 2026 SDK"
 .\tools\build.ps1
 ```
 
-The build writes *build\Release\FreeDistortPlus.aip*.
-
-To build for Illustrator 2026 and for Illustrator 2027 side by side, name the year and the SDK that goes with it. Each result goes into a folder of its own, *build\2026\Release* or *build\2027\Release*, and an SDK of the other year is refused:
+The build writes *build\2026\Release\FreeDistortPlus.aip*, or *build\2027\Release\FreeDistortPlus.aip* with the 2027 SDK. There is one edition for each Illustrator. Both are the same program, built against that year's SDK. With `-Year`, an SDK of the other year is refused:
 
 ```powershell
 .\tools\build.ps1 -Year 2026 -SdkRoot "<path to>\Adobe Illustrator 2026 SDK"
@@ -33,12 +31,12 @@ To build for Illustrator 2026 and for Illustrator 2027 side by side, name the ye
 The plugin goes in Illustrator's Additional Plug-ins Folder, the one per-generation folder every plugin shares: *%LOCALAPPDATA%\Adobe Illustrator Plug-ins\30* for Illustrator 2026, *%LOCALAPPDATA%\Adobe Illustrator Plug-ins\31* for Illustrator 2027 (`-Year 2027`). Point *Edit > Preferences > Plug-ins & Scratch Disks > Additional Plug-ins Folder* at it once. Then, with Illustrator closed:
 
 ```powershell
-.\tools\install.ps1              # copy FreeDistortPlus.aip into that folder
-.\tools\install.ps1 -Year 2027   # the same, for Illustrator 2027
+.\tools\install.ps1              # copy the 2026 build into Illustrator 2026's folder
+.\tools\install.ps1 -Year 2027   # copy the 2027 build into Illustrator 2027's folder
 .\tools\install.ps1 -Uninstall   # take it out again
 ```
 
-These install *build\Release\FreeDistortPlus.aip*. For the build of one year, name it: `.\tools\install.ps1 -Year 2027 -Binary build\2027\Release\FreeDistortPlus.aip`.
+To install another file than the Release build of that year, name it with `-Binary`.
 
 The script touches only *FreeDistortPlus.aip*; other plugins in the folder are left alone. It refuses to run while Illustrator is open, because Illustrator reads plugin folders only at startup and holds a loaded plugin open.
 
@@ -82,11 +80,11 @@ Two windows can be looked at without Illustrator. Each harness builds the plugin
 .\tools\capture-harness.ps1                  # both, captured in Illustrator's darkest colors
 ```
 
-Each writes its raw output under *docs/evidence/*, through `Hide-Personal` in *tools/ai.ps1*, so paths that name the machine are redacted as they are written.
+Each writes its raw output under *docs/evidence/*, or under *docs/evidence/2027/* when it drives Illustrator 2027, through `Hide-Personal` in *tools/ai.ps1*, so paths that name the machine are redacted as they are written.
 
 *probe-poc.ps1* opens Adobe's Free Distort dialog twice. The call that opens it blocks, so a background job (*tools/dialog-driver.ps1*) finds the window and drives it with posted window messages, which do not move the real pointer or take the keyboard. The dialog does take the foreground while it is open, which matters if someone else is using the desktop.
 
-All of them, in order, with the solvers and the matrix at the end and a count of results per probe: `.\tools\run-detached.ps1 -Probe run-suite.ps1` (an hour or more).
+All of them, in order, with the solvers and the matrix at the end and a count of results per probe: `.\tools\run-detached.ps1 -Probe run-suite.ps1` (an hour or more). It covers one edition, the one of the Illustrator it drives; set `$env:AI_GENERATION = '31'` first for Illustrator 2027. The math test and the dialog harness use no Adobe SDK, so one run of them covers both editions.
 
 Four probes restart Illustrator, and are run as detached processes so that nothing killing the calling shell can leave Illustrator without its plugins:
 
@@ -101,7 +99,7 @@ Move the crash-sequence files to *docs/evidence/history/* afterward; their faile
 
 *probe-crash-host.ps1* takes plugins out of the Additional Plug-ins Folder for its *removed* and *bare* arms, every *.aip* for *bare*, and puts them all back when it ends, however it ends. Nobody else should be using Illustrator while it runs: Illustrator 30.7.0 crashes in about half its trials whatever is installed (section M of the investigation).
 
-*probe-missing-plugin.ps1* takes *FreeDistortPlus.aip*, and only that file, out of the Additional Plug-ins Folder and puts it back from *build\Release*, however it ends. If Illustrator stops answering, the probe can wait on it with the plugin still out: end Illustrator, and the probe puts it back. While it opens the document without the plugin, *tools/watch-alerts.ps1* watches from a second process for any alert Illustrator raises, captures it, and dismisses it; the expected number is zero. Opening Adobe's dialog with this plugin absent needs another plugin's bridge, and uses LiveShear's when it is installed.
+*probe-missing-plugin.ps1* takes *FreeDistortPlus.aip*, and only that file, out of the Additional Plug-ins Folder and puts it back from *build\2026\Release* or *build\2027\Release*, however it ends; it does not start unless the installed file is that one. If Illustrator stops answering, the probe can wait on it with the plugin still out: end Illustrator, and the probe puts it back. While it opens the document without the plugin, *tools/watch-alerts.ps1* watches from a second process for any alert Illustrator raises, captures it, and dismisses it; the expected number is zero. Opening Adobe's dialog with this plugin absent needs another plugin's bridge, and uses LiveShear's when it is installed.
 
 `.\tools\capture-view.ps1 -Path <png>` captures Illustrator's document view with `PrintWindow`, without bringing Illustrator forward or touching the mouse or keyboard. `.\tools\canvas-driver.ps1` posts a mouse gesture to the document view; it is kept to show that Illustrator's tools do not receive posted input, and the editor's status line `tool messages` counts what does arrive.
 
@@ -156,10 +154,11 @@ The plugin answers `app.sendScriptMessage("FreeDistortPlus", selector, arguments
 The binary that ships is the binary that was tested, so nothing is rebuilt after the tests. MSVC stamps a link time, and the same source built twice gives two different files.
 
 1. Set the version in *plugin/Source/FDPID.h* and commit, so the working tree is clean.
-2. `.\tools\probe-build.ps1` rebuilds both configurations and records the Release binary in *docs/evidence/build.txt*: warnings, identity, runtime, dependencies, embedded paths, and its SHA-256.
-3. `.\tools\install.ps1`, restart Illustrator, and `.\tools\run-detached.ps1 -Probe run-suite.ps1`. The suite checks before every probe that Illustrator renders a Free Distort, and stops if it does not. Keep Illustrator's window restored rather than minimized: a capture of the document view behind the corners dialog came out blank from a minimized one. `Start-Ai` in *tools/ai.ps1* shows it without taking the foreground.
-4. The checks made by hand: *record-manual-drag.ps1*, *record-manual-checks.ps1*, *record-manual-appearance.ps1*, and *record-manual-snap.ps1*. Then `.\tools\capture-harness.ps1`, *tools/capture-view.ps1* for *editor-handles-on-canvas.png*, and `python .\tools\make-support-matrix.py`.
-5. `.\tools\make-release.ps1` refuses to pack unless the binary is the one *build.txt* records and the one installed, every evidence file postdates the build, and no check failed. It writes *dist\FreeDistortPlus-\<version>.zip*, and the symbol file beside it rather than inside it.
+2. `.\tools\probe-build.ps1 -Year 2026 -SdkRoot "<path to>\Adobe Illustrator 2026 SDK"`, and the same for 2027, rebuild both configurations and record the Release binary in *docs/evidence/build.txt* or *docs/evidence/2027/build.txt*: warnings, identity, runtime, dependencies, embedded paths, and its SHA-256.
+3. `.\tools\install.ps1`, start Illustrator 2026, and `.\tools\run-detached.ps1 -Probe run-suite.ps1`. When it has finished, quit Illustrator 2026, set `$env:AI_GENERATION = '31'`, and do the same for Illustrator 2027. The suite checks before every probe that Illustrator renders a Free Distort, and stops if it does not. Keep Illustrator's window restored rather than minimized: a capture of the document view behind the corners dialog came out blank from a minimized one. `Start-Ai` in *tools/ai.ps1* shows it without taking the foreground.
+4. The checks made by hand: *record-manual-drag.ps1*, *record-manual-checks.ps1*, *record-manual-appearance.ps1*, and *record-manual-snap.ps1*. They too record the Illustrator that `AI_GENERATION` names; what is not made by hand in Illustrator 2027 stays *untested* in its column of the support matrix. Then `.\tools\CornerHarness\build.ps1 -Test`, `.\tools\capture-harness.ps1`, *tools/capture-view.ps1* for *editor-handles-on-canvas.png*, and `python .\tools\make-support-matrix.py`.
+5. Replace each *TO FILL IN* in *README.md* and *RELEASE_NOTES.md* with what the tests gave.
+6. `.\tools\make-release.ps1` packs both editions, or neither: it refuses unless each binary is the one its year's *build.txt* records and the one installed for that Illustrator, every evidence file postdates the build, the suite has run in both, no check failed, and no *TO FILL IN* is left. It writes *dist\FreeDistortPlus-\<version>-Illustrator-2026.zip* and *-2027.zip*, and the symbol files beside them rather than inside them.
 
 Files in *docs/evidence/history/* are older runs kept for the record, dated in their names, and are not claimed to describe the current binary.
 

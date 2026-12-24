@@ -1,6 +1,5 @@
 FreeDistort+ {VERSION} — Adobe Illustrator plugin
-Windows x64. Built against the Illustrator 2026 SDK, tested on 30.7.0.
-Also loads in Illustrator 2027 (tried by hand on 31.0.1).
+For Illustrator {YEAR} (version {GENERATION}) on Windows, 64-bit.
 
 
 DO NOT DOUBLE-CLICK FreeDistortPlus.aip
@@ -16,16 +15,14 @@ INSTALL
 
   1. Quit Illustrator.
 
-  2. Put FreeDistortPlus.aip in the folder for your Illustrator:
-       Illustrator 2026:  %LOCALAPPDATA%\Adobe Illustrator Plug-ins\30
-       Illustrator 2027:  %LOCALAPPDATA%\Adobe Illustrator Plug-ins\31
+  2. Put FreeDistortPlus.aip in the folder for Illustrator {YEAR}:
+       %LOCALAPPDATA%\Adobe Illustrator Plug-ins\{GENERATION}
      Create that folder if it is not there. Paste the path into the address
      bar of a File Explorer window to reach it.
 
-     The number is Illustrator's version number. The same file serves both
-     versions; with both installed, put a copy in each folder. A plugin built
-     against one year's SDK is not guaranteed to load in another year's
-     Illustrator.
+     The number is Illustrator's version number. This file was built with the
+     Illustrator {YEAR} SDK. Another year's Illustrator has an archive of its
+     own on the release page, and a folder of its own.
 
   3. Start Illustrator, open
        Edit > Preferences > Plug-ins & Scratch Disks
