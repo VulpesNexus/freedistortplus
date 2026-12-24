@@ -1107,7 +1107,8 @@ bool DistortEditor::CapturePreview(const fdmath::Quad& quad, std::vector<Preview
         return false;
     }
     std::ostringstream o;
-    o << "preview of " << preview->size() << " paths, " << segments << " segments";
+    o << "preview of " << preview->size() << (preview->size() == 1 ? " path, " : " paths, ")
+      << segments << (segments == 1 ? " segment" : " segments");
     if (segments >= kMaxSegments) o << " (limited)";
     *note = o.str();
     return !preview->empty();

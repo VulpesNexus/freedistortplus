@@ -83,7 +83,7 @@ Send-AiMessage 'editor refresh' 'measure' | Out-Null
 $opened = Send-AiMessage 'editor preview open' '2|free|60,70'
 Say ($opened.TrimEnd())
 $status = Send-AiMessage 'editor status'
-Check 'grid' 'a drag opens with a preview of the art' 'drag open; preview of 1 path, 30 segments, captured before the drag because a tool mouse-down cannot read the styled result' ("{0}; {1}" -f (Field $status 'drag'), (Field $status 'last preview')) ((Field $status 'drag') -like 'open*' -and (Field $status 'last preview') -like 'preview of 1 paths, 30 segments*')
+Check 'grid' 'a drag opens with a preview of the art' 'drag open; preview of 1 path, 30 segments, captured before the drag because a tool mouse-down cannot read the styled result' ("{0}; {1}" -f (Field $status 'drag'), (Field $status 'last preview')) ((Field $status 'drag') -like 'open*' -and (Field $status 'last preview') -like 'preview of 1 path, 30 segments*')
 Invoke-AiScript 'app.redraw(); "drawn";' | Out-Null
 Start-Sleep -Milliseconds 700
 $shot = & (Join-Path $PSScriptRoot 'capture-view.ps1') -Path (Join-Path $evidence 'editor-preview-open.png')

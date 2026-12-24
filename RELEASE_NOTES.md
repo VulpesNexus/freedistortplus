@@ -1,9 +1,16 @@
 # Release notes
 
-## Unreleased
+## 0.2.1
 
 - **The outline on small objects far from the ruler origin.** Dragging a corner of one no longer goes without its outline, as if the object were folded.
-- ***INSTALL.txt* brought up to date.** It covers Illustrator 2027, says that opening the editor adds nothing until the first edit, and counts the three settings the corners dialog remembers.
+- **A selected corner stays with its object.** Selecting another object lets the corner go, so an arrow key moves that object instead of distorting it.
+- **The corners dialog follows the monitor.** Dragged to a monitor with another scale, the *Free Distort Corners* dialog is laid out again at that scale.
+- **Typed lengths on a large canvas.** In a document on a large canvas measured in millimeters, or in any other unit than points, a length typed in the *Free Distort Corners* dialog is now the length Illustrator shows, instead of ten times that length.
+- **Linked files are declined, with a reason.** Adobe's *Free Distort* leaves them unchanged, so the handles moved nothing.
+- **An archive for each Illustrator.** One is for Illustrator 2026 and one for Illustrator 2027. They hold the same program, each built against its own year's SDK, and an *INSTALL.txt* that names that Illustrator alone. With both installed, each gets its own.
+- ***INSTALL.txt* brought up to date.** It says that opening the editor adds nothing until the first edit, and counts the three settings the corners dialog remembers.
+
+**Tested:** [TO FILL IN: for each edition, the Illustrator version, and the checks passed, failed, measured, and made by hand.]
 
 ## 0.2.0
 

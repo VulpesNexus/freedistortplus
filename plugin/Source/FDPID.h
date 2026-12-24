@@ -31,8 +31,8 @@
 
 #define kFDPVersionMajor            0
 #define kFDPVersionMinor            2
-#define kFDPVersionPatch            0
-#define kFDPVersionString           "0.2.0"
+#define kFDPVersionPatch            1
+#define kFDPVersionString           "0.2.1"
 
 /** The About window's title: the name and the release, linking to the
     repository (.workspace/ADOBE_PLUGIN_ABOUT.md). The build suffix stays on the
