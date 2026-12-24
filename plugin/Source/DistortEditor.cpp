@@ -184,6 +184,11 @@ std::string DistortEditor::Nudge(int dh, int dv, bool large)
     {
         o << "not taken: " << fTarget.why;
     }
+    else if (fActiveCorner < 0)
+    {
+        // Looking at the selection again found another object.
+        o << "not taken: no corner of this object is selected";
+    }
     else
     {
         const double step = KeyboardIncrement() * (large ? 10.0 : 1.0);
@@ -704,6 +709,10 @@ bool DistortEditor::Retarget(bool measure)
         return false;
     }
     t.art = arts[0];
+    // The selected corner belongs to the object it was clicked on. Kept for
+    // the next one, it made an arrow key distort an object whose corners
+    // nobody had clicked.
+    if (t.art != previous.art) fActiveCorner = -1;
 
     // Adobe's effect accepts an embedded image and leaves it exactly as it
     // was, reporting a meaningless 100 pt input box at the origin

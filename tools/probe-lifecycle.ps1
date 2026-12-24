@@ -107,6 +107,26 @@ Send-AiMessage 'editor refresh' | Out-Null
 Send-AiMessage 'editor drag' '0|free|-1|80,340' | Out-Null
 Check 'undo' '...and after Undo, Undo, Redo' '(80,340 400,340 90,100 340,100)' (Dst) ((Dst) -eq '(80,340 400,340 90,100 340,100)')
 
+# ---- a selected corner, and another object ------------------------------------------------
+
+Invoke-Fdp 'FDP.clear(); FDP.pentagon("first"); FDP.pentagon("second", 300, 0); FDP.selectOnly("first");' | Out-Null
+Send-AiMessage 'fd append' | Out-Null
+Send-AiMessage 'editor open' | Out-Null
+Send-AiMessage 'editor corner' '1' | Out-Null
+Send-AiMessage 'editor refresh' | Out-Null
+$kept = Field (Send-AiMessage 'editor status') 'active corner'
+Check 'corner' 'a selected corner stays selected while its object does' '1' $kept ($kept -eq '1')
+Send-AiMessage 'editor drag' '1|free|-1|400,340' | Out-Null
+Send-AiMessage 'editor corner' '1' | Out-Null
+Invoke-AiScript 'app.undo(); app.redraw(); "u";' | Out-Null
+Send-AiMessage 'editor refresh' | Out-Null
+$kept = Field (Send-AiMessage 'editor status') 'active corner'
+Check 'corner' '...and through an Undo of an edit to it' '1' $kept ($kept -eq '1')
+Invoke-Fdp 'FDP.selectOnly("second"); app.redraw();' | Out-Null
+Send-AiMessage 'editor refresh' | Out-Null
+$status = Send-AiMessage 'editor status'
+Check 'corner' '...and is let go when another object is selected, so an arrow key moves that object instead of distorting it' 'target yes; corner -1' ("target {0}; corner {1}" -f $(if ((Field $status 'target') -eq 'none') { 'none' } else { 'yes' }), (Field $status 'active corner')) ((Field $status 'target') -ne 'none' -and (Field $status 'active corner') -eq '-1')
+
 # ---- the document closed under the editor ---------------------------------------------------
 
 Fresh
