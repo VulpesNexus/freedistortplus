@@ -34,6 +34,21 @@ function Get-AiProcess {
     Get-Process Illustrator -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $script:AiExe }
 }
 
+function Get-EvidenceFolder {
+    <#
+    .SYNOPSIS
+        Where the results for one edition go: docs\evidence for Illustrator
+        2026 and docs\evidence\2027 for 2027, so neither run replaces the
+        other's. Without a year, the edition of the Illustrator driven.
+    #>
+    [CmdletBinding()]
+    param([int] $Year = (1996 + $script:AiGeneration))
+    $folder = Join-Path (Split-Path -Parent $PSScriptRoot) 'docs\evidence'
+    if ($Year -ne 2026) { $folder = Join-Path $folder $Year }
+    $null = New-Item -ItemType Directory -Force -Path $folder
+    $folder
+}
+
 function Assert-NoOtherAi {
     <#
     .SYNOPSIS

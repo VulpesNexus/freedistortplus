@@ -16,8 +16,7 @@ param()
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'ai.ps1')
-$repo = Split-Path -Parent $PSScriptRoot
-$evidence = Join-Path $repo 'docs\evidence'
+$evidence = Get-EvidenceFolder
 
 # case, fixture, source l,t,r,b, destination (8)
 $cases = @(

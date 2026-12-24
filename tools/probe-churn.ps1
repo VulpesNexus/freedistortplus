@@ -23,8 +23,7 @@ param([int] $CyclesPerArm = 8)
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'ai.ps1')
-$repo = Split-Path -Parent $PSScriptRoot
-$evidence = Join-Path $repo 'docs\evidence'
+$evidence = Get-EvidenceFolder
 $scratch = Join-Path ([IO.Path]::GetTempPath()) 'fdp-probes'
 $null = New-Item -ItemType Directory -Force -Path $scratch
 $pdf = (Join-Path $scratch 'fdp-churn.pdf') -replace '\\', '/'

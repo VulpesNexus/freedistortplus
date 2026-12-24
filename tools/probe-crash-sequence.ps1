@@ -22,8 +22,7 @@ param([int] $Runs = 2, [string[]] $Tools = @('Adobe Select Tool', 'VulpesNexus F
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'ai.ps1')
-$repo = Split-Path -Parent $PSScriptRoot
-$evidence = Join-Path $repo 'docs\evidence'
+$evidence = Get-EvidenceFolder
 $scratch = Join-Path ([IO.Path]::GetTempPath()) 'fdp-probes'
 $null = New-Item -ItemType Directory -Force -Path $scratch
 $pdf = (Join-Path $scratch 'fdp-crash-sequence.pdf') -replace '\\', '/'

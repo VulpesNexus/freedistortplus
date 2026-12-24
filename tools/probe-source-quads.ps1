@@ -28,8 +28,7 @@ param([string[]] $Only = @())
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'ai.ps1')
-$repo = Split-Path -Parent $PSScriptRoot
-$evidence = Join-Path $repo 'docs\evidence'
+$evidence = Get-EvidenceFolder
 $inv = [Globalization.CultureInfo]::InvariantCulture
 
 # Quads are in Adobe's corner order: top-left, top-right, bottom-left,

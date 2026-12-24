@@ -13,6 +13,10 @@
 
         .\tools\run-detached.ps1 -Probe run-suite.ps1
 
+    Once for each edition: as it is for Illustrator 2026, and with the
+    environment variable AI_GENERATION set to 31 for Illustrator 2027, whose
+    results go into docs/evidence/2027.
+
     Needs Illustrator running with FreeDistortPlus.aip installed. The checks a
     person makes (record-manual-drag.ps1, record-manual-checks.ps1,
     record-free-transform.ps1) are not part of it.
@@ -25,8 +29,7 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'ai.ps1')
 Assert-NoOtherAi
-$repo = Split-Path -Parent $PSScriptRoot
-$evidence = Join-Path $repo 'docs\evidence'
+$evidence = Get-EvidenceFolder
 $env:PYTHONIOENCODING = 'utf-8'
 
 $probes = @(
@@ -62,6 +65,7 @@ function Test-AiRenders {
 }
 
 $started = Get-Date
+Write-Output ('Illustrator {0}, results in {1}' -f (1996 + $script:AiGeneration), (Hide-Personal $evidence))
 foreach ($p in $probes) {
     if ($Skip -contains $p.Name) { Write-Output ("skip {0}" -f $p.Name); continue }
     # Another version opened by hand since the run began ends the run here:

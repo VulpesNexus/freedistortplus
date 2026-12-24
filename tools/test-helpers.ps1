@@ -61,6 +61,10 @@ $byName = @(Get-ChildItem -Path $PSScriptRoot -Filter *.ps1 | Where-Object { $_.
             ForEach-Object { '{0}:{1}' -f $_.Filename, $_.LineNumber })
 Check 'no tool finds, ends, or attaches to an Illustrator by name alone' ($byName.Count -eq 0) ($byName -join ', ')
 
+# Two editions, two sets of results: neither may replace the other's.
+$folders = @(2026, 2027 | ForEach-Object { (Get-EvidenceFolder $_) -replace '^.*?(?=docs.evidence)', '' })
+Check 'the results of the two editions have a folder each' (($folders -join ' ') -eq 'docs\evidence docs\evidence\2027') ($folders -join ' ')
+
 # A build for one Illustrator with the SDK of the other would look like any
 # other build.
 $sdk = Join-Path ([IO.Path]::GetTempPath()) ('fdp-sdk-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))

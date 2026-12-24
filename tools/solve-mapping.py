@@ -12,11 +12,13 @@ Writes docs/evidence/mapping-verdicts.tsv and prints a summary.
 
 import csv
 import math
+import os
 import pathlib
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-EVIDENCE = ROOT / "docs" / "evidence"
+# Results from Illustrator 2027 are in a folder of their own, as Get-EvidenceFolder in ai.ps1 has it.
+EVIDENCE = ROOT / "docs" / "evidence" / ("2027" if os.environ.get("AI_GENERATION") == "31" else "")
 FIT = 1e-6
 
 

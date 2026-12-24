@@ -19,8 +19,7 @@ param([int] $Cycles = 60)
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'ai.ps1')
-$repo = Split-Path -Parent $PSScriptRoot
-$evidence = Join-Path $repo 'docs\evidence'
+$evidence = Get-EvidenceFolder
 
 $log = New-Object Collections.Generic.List[string]
 function Say([string] $s) { $log.Add($s); Write-Output $s }
