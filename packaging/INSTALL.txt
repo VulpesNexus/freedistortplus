@@ -58,10 +58,10 @@ DID IT WORK
 USING IT
 
   Select one object and choose Effect > Distort & Transform > FreeDistort+...
-  The object gets Adobe's Free Distort effect if it has none, and the
-  FreeDistort+ tool is selected. Drag a corner handle; a magenta outline
-  shows where Illustrator will draw the result, and the artwork updates when
-  you release.
+  The FreeDistort+ tool is selected and handles appear on the object. If it
+  has no Free Distort yet, your first edit adds Adobe's. Drag a corner
+  handle; a magenta outline shows where Illustrator will draw the result, and
+  the artwork updates when you release.
 
   Shift         keeps the corner on one axis
   Alt           moves the opposite corner the other way
@@ -84,7 +84,7 @@ UNINSTALL
 
   Quit Illustrator and delete FreeDistortPlus.aip. Nothing else is
   installed: no services, no registry entries, no startup items. The
-  corners dialog remembers two of its settings in Illustrator's own
+  corners dialog remembers three of its settings in Illustrator's own
   preferences file, where nothing reads them once the plugin is gone.
 
 

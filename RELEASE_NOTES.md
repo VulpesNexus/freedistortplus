@@ -1,5 +1,10 @@
 # Release notes
 
+## Unreleased
+
+- **The outline on small objects far from the ruler origin.** Dragging a corner of one no longer goes without its outline, as if the object were folded.
+- ***INSTALL.txt* brought up to date.** It covers Illustrator 2027, says that opening the editor adds nothing until the first edit, and counts the three settings the corners dialog remembers.
+
 ## 0.2.0
 
 - **Every place Illustrator accepts a *Free Distort*.** The editor finds and edits one inside a fill or a stroke, and one above every fill and stroke, as well as one on the whole object. With several, it edits the one selected in the *Appearance* panel, and follows a click on another one's row while the tool is active. Before, an object whose *Free Distort* sat inside its fill showed no handles, and a double-click on the tool did nothing, without saying why.
@@ -12,6 +17,10 @@
 - **Shorter alerts.** Each one says what cannot be edited and, when there is something to do, what: *FreeDistort+ cannot edit multiple objects at once. Select only one object.* A *Free Distort* whose stored corners are flat says to repair it with *OK* in Adobe's own dialog.
 - **The outline after a folded corner.** A drag that drops a corner onto another corner no longer leaves the next drag without its outline.
 - **Illustrator's own look.** The corners dialog shows Illustrator's own link icons and its interface typeface, *Adobe Clean UX*, both read from Illustrator itself, and draws its buttons the way Illustrator's dialogs do; the About window uses the same typeface and button. *Position*, *Offset*, and the link explain themselves on hover.
+
+**Tested** against this exact binary, on Illustrator 30.7.0 and Windows 11: 357 checks passed and none failed, with 59 more values measured and recorded. 22 of those checks were made by hand in Illustrator. Every row is in [docs/FREE_DISTORT_SUPPORT_MATRIX.md](https://github.com/VulpesNexus/freedistortplus/blob/v0.2.0/docs/FREE_DISTORT_SUPPORT_MATRIX.md), and the raw results are in [docs/evidence/](https://github.com/VulpesNexus/freedistortplus/tree/v0.2.0/docs/evidence). The same binary loads in Illustrator 2027 (31.0.1), where a hand test on 2026-12-12 found it behaving as expected.
+
+**Known limitations:** no macOS build; *Shift+Alt* cannot foreshorten the interior, because *Free Distort* is bilinear; the drag outline needs the *Free Distort*'s result to be the whole appearance; no reference point, rotate, or scale handles yet. Illustrator 30.7.0 itself can crash after a script closes and reopens documents, or rasterizes objects, with no third-party plugin loaded at all. Measuring text, symbols, and objects with other effects still goes through Adobe's edit path, whose undo can corrupt Illustrator's memory; see section M of [the investigation](https://github.com/VulpesNexus/freedistortplus/blob/v0.2.0/docs/FREEDISTORT_PLUS_INVESTIGATION.md).
 
 ## 0.1.0
 
@@ -26,6 +35,6 @@ The first release: an on-canvas editor for Adobe Illustrator's own *Free Distort
 - **Documents keep only Adobe's state.** A document edited with the plugin opens with no warning and draws the same on a machine without it, and Adobe's dialog can still edit it there. Copy and paste, save and reopen, PDF with editing capabilities, and SVG all keep the sixteen numbers exactly.
 - **Sources that are not rectangles**, which only other scripts and plugins write, are read exactly as Adobe's renderer reads them, and checked against Adobe's own commit.
 
-**Tested** against this exact binary, on Illustrator 30.7.0 and Windows 11: 284 checks passed and none failed, with 57 more values measured and recorded. 19 of those checks were made by hand with the real mouse and keyboard: a drag, a click, the arrow keys, the icon, both windows, and a Smart Guides snap. Every row is in [docs/FREE_DISTORT_SUPPORT_MATRIX.md](docs/FREE_DISTORT_SUPPORT_MATRIX.md), and the raw results in [docs/evidence/](docs/evidence/).
+**Tested** against this exact binary, on Illustrator 30.7.0 and Windows 11: 284 checks passed and none failed, with 57 more values measured and recorded. 19 of those checks were made by hand with the real mouse and keyboard: a drag, a click, the arrow keys, the icon, both windows, and a Smart Guides snap. Every row is in [docs/FREE_DISTORT_SUPPORT_MATRIX.md](https://github.com/VulpesNexus/freedistortplus/blob/v0.1.0/docs/FREE_DISTORT_SUPPORT_MATRIX.md), and the raw results in [docs/evidence/](https://github.com/VulpesNexus/freedistortplus/tree/v0.1.0/docs/evidence).
 
-**Known limitations:** no macOS build; no editing of a *Free Distort* on a fill or stroke; *Shift+Alt* cannot foreshorten the interior, because *Free Distort* is bilinear; the drag outline needs *Free Distort* to be the last effect; no reference point, rotate, or scale handles yet. Illustrator 30.7.0 itself can crash or hang after a script closes and reopens documents. That reproduces with no third-party plugin loaded at all, and it is described in section M of [the investigation](docs/FREEDISTORT_PLUS_INVESTIGATION.md).
+**Known limitations:** no macOS build; no editing of a *Free Distort* on a fill or stroke; *Shift+Alt* cannot foreshorten the interior, because *Free Distort* is bilinear; the drag outline needs *Free Distort* to be the last effect; no reference point, rotate, or scale handles yet. Illustrator 30.7.0 itself can crash or hang after a script closes and reopens documents. That reproduces with no third-party plugin loaded at all, and it is described in section M of [the investigation](https://github.com/VulpesNexus/freedistortplus/blob/v0.1.0/docs/FREEDISTORT_PLUS_INVESTIGATION.md).
