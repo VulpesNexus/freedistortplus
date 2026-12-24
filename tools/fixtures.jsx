@@ -21,7 +21,7 @@ var FDP = (function () {
 
     api.DOC_NAME = 'fdp-probe.ai';
     api.MM_DOC_NAME = 'fdp-probe-mm.ai';
-    api.LARGE_DOC_NAME = 'fdp-probe-large.ai';
+    api.LARGE_DOC_NAMES = { Millimeters: 'fdp-probe-large.ai', Points: 'fdp-probe-large-pt.ai', Inches: 'fdp-probe-large-in.ai' };
 
     /** A probe document by name: activated if it is already open, created
         and saved under the temp folder otherwise. Its ruler units are set when
@@ -52,16 +52,17 @@ var FDP = (function () {
         return d;
     }
 
-    /** Which of the three the fixtures below work in: the probes' own
-        document, in points, unless a probe asked for the one in millimeters,
-        which is for what a typed number means when a document is not measured
-        in points, or for the one on a large canvas, also in millimeters, which
-        shows every length multiplied by the document's scale. */
+    /** Which one the fixtures below work in: the probes' own document, in
+        points, unless a probe asked for the one in millimeters, which is for
+        what a typed number means when a document is not measured in points,
+        or for one on a large canvas, which shows every length multiplied by
+        the document's scale. There is one of those for each unit, because a
+        length in points is taken as it is, and any other is converted. */
     api.inMillimeters = false;
     api.onLargeCanvas = false;
 
     api.doc = function () {
-        if (api.onLargeCanvas) { return openOrMake(api.LARGE_DOC_NAME, RulerUnits.Millimeters, true); }
+        if (api.onLargeCanvas) { return openOrMake(api.LARGE_DOC_NAMES[api.onLargeCanvas], RulerUnits[api.onLargeCanvas], true); }
         return api.inMillimeters ? openOrMake(api.MM_DOC_NAME, RulerUnits.Millimeters)
                                  : openOrMake(api.DOC_NAME, RulerUnits.Points);
     };
@@ -74,8 +75,9 @@ var FDP = (function () {
         return api.doc().name;
     };
 
-    api.useLargeCanvas = function (on) {
-        api.onLargeCanvas = !!on;
+    /** units: 'Millimeters', 'Points', or 'Inches', or false to go back. */
+    api.useLargeCanvas = function (units) {
+        api.onLargeCanvas = units || false;
         return api.doc().name;
     };
 

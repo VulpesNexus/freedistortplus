@@ -185,12 +185,19 @@ Check 'units' "...so in the corners dialog '10' puts the top-left corner 10 mm f
 Invoke-Fdp 'FDP.useMillimeters(false);' | Out-Null
 
 # A document on a large canvas shows every length multiplied by its scale, and
-# what is typed there is a shown length.
-Invoke-Fdp 'FDP.useLargeCanvas(true);' | Out-Null
-$scale = [double]::Parse((Invoke-Fdp 'String(FDP.doc().scaleFactor);'), $inv)
-$shown = Field (Send-AiMessage 'units format' '100') 'formatted'
-$points = Field (Send-AiMessage 'units parse' $shown) 'points'
-Check 'units' 'on a large canvas, a field retyped as it is shown keeps its value' '100 pt' ("shown as {0} at scale {1}, taken as {2} pt" -f $shown, (Format-AiNumber $scale), $points) ($scale -gt 1 -and $points -and [math]::Abs([double]::Parse($points, $inv) - 100) -lt 0.01)
+# what is typed there is a shown length. In points it is taken as it is, and
+# in any other unit it is converted, which would hide a scale the evaluator
+# had applied itself; so both ways are asked.
+foreach ($unit in 'Millimeters', 'Points', 'Inches') {
+    Invoke-Fdp ("FDP.useLargeCanvas('{0}');" -f $unit) | Out-Null
+    $scale = [double]::Parse((Invoke-Fdp 'String(FDP.doc().scaleFactor);'), $inv)
+    $shown = Field (Send-AiMessage 'units format' '100') 'formatted'
+    $points = Field (Send-AiMessage 'units parse' $shown) 'points'
+    Check 'units' ("on a large canvas measured in {0}, a field retyped as it is shown keeps its value" -f $unit.ToLower()) '100 pt' ("shown as {0} at scale {1}, taken as {2} pt" -f $shown, (Format-AiNumber $scale), $points) ($scale -gt 1 -and $points -and [math]::Abs([double]::Parse($points, $inv) - 100) -lt 0.01)
+    $want = 72 / $scale
+    $points = Field (Send-AiMessage 'units parse' '72 pt') 'points'
+    Check 'units' ("...and '72 pt' typed there is 72 pt on the ruler of the document in {0}" -f $unit.ToLower()) ("{0} pt" -f (Format-AiNumber $want)) ("taken as {0} pt at scale {1}" -f $points, (Format-AiNumber $scale)) ($scale -gt 1 -and $points -and [math]::Abs([double]::Parse($points, $inv) - $want) -lt 1e-9)
+}
 Invoke-Fdp 'FDP.useLargeCanvas(false);' | Out-Null
 
 Invoke-Fdp "FDP.clear(); FDP.pentagon('pent'); FDP.selectOnly('pent');" | Out-Null
