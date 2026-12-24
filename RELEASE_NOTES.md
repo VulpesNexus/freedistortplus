@@ -3,7 +3,7 @@
 ## 0.2.1
 
 - **The outline on small objects far from the ruler origin.** Dragging a corner of one no longer goes without its outline, as if the object were folded.
-- **A selected corner stays with its object.** Selecting another object lets the corner go, so an arrow key moves that object instead of distorting it.
+- **A selected corner stays with its object.** Selecting another object lets the corner go, so an arrow key no longer distorts that object.
 - **The corners dialog follows the monitor.** Dragged to a monitor with another scale, the *Free Distort Corners* dialog is laid out again at that scale.
 - **Typed lengths on a large canvas.** In a document on a large canvas measured in millimeters, or in any other unit than points, a length typed in the *Free Distort Corners* dialog is now the length Illustrator shows, instead of ten times that length.
 - **Linked files are declined, with a reason.** Adobe's *Free Distort* leaves them unchanged, so the handles moved nothing.

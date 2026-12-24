@@ -124,7 +124,7 @@ Check 'corner' '...and through an Undo of an edit to it' '1' $kept ($kept -eq '1
 Invoke-Fdp 'FDP.selectOnly("second"); app.redraw();' | Out-Null
 Send-AiMessage 'editor refresh' | Out-Null
 $status = Send-AiMessage 'editor status'
-Check 'corner' '...and is let go when another object is selected, so an arrow key moves that object instead of distorting it' 'target yes; corner -1' ("target {0}; corner {1}" -f $(if ((Field $status 'target') -eq 'none') { 'none' } else { 'yes' }), (Field $status 'active corner')) ((Field $status 'target') -ne 'none' -and (Field $status 'active corner') -eq '-1')
+Check 'corner' '...and is let go when another object is selected' 'target yes; corner -1' ("target {0}; corner {1}" -f $(if ((Field $status 'target') -eq 'none') { 'none' } else { 'yes' }), (Field $status 'active corner')) ((Field $status 'target') -ne 'none' -and (Field $status 'active corner') -eq '-1')
 
 # ---- the document closed under the editor ---------------------------------------------------
 

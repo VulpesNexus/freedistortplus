@@ -35,6 +35,9 @@ foreach ($text in 'README.md', 'RELEASE_NOTES.md') {
     if ([IO.File]::ReadAllText((Join-Path $repo $text)) -match 'TO FILL IN') { throw "$text still has a gap marked TO FILL IN." }
 }
 
+# The archives the README tells people to download, checked against the binaries below.
+$readmeVersions = @([regex]::Matches([IO.File]::ReadAllText((Join-Path $repo 'README.md')), 'FreeDistortPlus-([^*\s]+)-Illustrator-\d{4}\.zip') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+
 foreach ($year in $years) {
     Write-Output "--- Illustrator $year"
     $binary = Join-Path $repo "build\$year\Release\FreeDistortPlus.aip"
@@ -51,6 +54,7 @@ foreach ($year in $years) {
     Write-Output ("SHA-256:   {0}" -f $hash)
     if ($info.CompanyName -match 'Adobe') { throw 'The binary claims Adobe as its publisher: it carries the SDK sample version resource.' }
     if ($version -notmatch '^\d+\.\d+\.\d+(-rc\.\d+)?$') { throw "The binary's version is not a release version: $version" }
+    if (($readmeVersions -join ', ') -ne $version) { throw "README.md names archives of version $($readmeVersions -join ', '), and the binary is $version." }
 
     # --- this is the binary the build record and the host describe -----------
     $buildRecord = Join-Path $evidence 'build.txt'
