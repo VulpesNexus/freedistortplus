@@ -267,6 +267,22 @@ int main()
         }
         Check(solved == trials, "inverse bilinear solves every mildly distorted quad");
         Check(worst < 1e-9, "inverse bilinear recovers (u, t)");
+
+        // A small quad far from the origin. Solved in place, the rounding of
+        // the large coordinates kept Newton's steps above its tolerance, and
+        // the editor called the quad folded and offered no outline.
+        const Quad distant = { { Make(8000.13, -7979.9), Make(8021.7, -7981.2), Make(8001.4, -8000.3), Make(8019.8, -8001.1) } };
+        int recovered = 0;
+        for (int i = 0; i <= 20; ++i)
+        {
+            for (int j = 0; j <= 20; ++j)
+            {
+                double ru = 0, rt = 0;
+                if (InverseBilinear(distant, Bilinear(distant, i / 20.0, j / 20.0), &ru, &rt) &&
+                    std::fabs(ru - i / 20.0) + std::fabs(rt - j / 20.0) < 1e-9) ++recovered;
+            }
+        }
+        Check(recovered == 441, "inverse bilinear solves a small quad far from the origin");
     }
 
     // ---- editing modes -----------------------------------------------------

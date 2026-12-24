@@ -23,7 +23,7 @@
 //    * The map is BILINEAR in the input art's geometric bounds, applied to
 //      every anchor point and every direction handle. It is not a homography
 //      and not affine: fitted over 90 anchors and handles, bilinear matches to
-//      1e-12 pt while the best affine misses by 30 pt and the corner
+//      5e-10 pt while the best affine misses by 30 pt and the corner
 //      homography by 45 pt. Segments are not subdivided, so a straight segment
 //      stays straight; only its end points move.
 //
@@ -237,12 +237,24 @@ namespace fdmath
         return Bilinear(effective, u, t);
     }
 
-    /** Solves Bilinear(q, u, t) == p by Newton's method. Returns false when
-        the patch is degenerate at the solution or the iteration does not
-        settle, which happens for folded quads and for points far outside a
-        strongly non-convex one. */
-    inline bool InverseBilinear(const Quad& q, Pt p, double* u, double* t)
+    inline Quad Translate(const Quad& q, Pt delta)
     {
+        Quad out;
+        for (int i = 0; i < 4; ++i) out.c[i] = Add(q.c[i], delta);
+        return out;
+    }
+
+    /** Solves Bilinear(quad, u, t) == point by Newton's method. Returns
+        false when the patch is degenerate at the solution or the iteration
+        does not settle, which happens for folded quads and for points far
+        outside a strongly non-convex one. */
+    inline bool InverseBilinear(const Quad& quad, Pt point, double* u, double* t)
+    {
+        // Solved relative to one corner: a small quad far from the origin
+        // otherwise loses the digits the steps below are judged by.
+        const Pt origin = quad.c[kBottomLeft];
+        const Quad q = Translate(quad, Scale(origin, -1.0));
+        const Pt p = Sub(point, origin);
         double uu = 0.5;
         double tt = 0.5;
         for (int iteration = 0; iteration < 50; ++iteration)
@@ -273,13 +285,6 @@ namespace fdmath
         return Scale(Add(Add(q.c[0], q.c[1]), Add(q.c[2], q.c[3])), 0.25);
     }
 
-    inline Quad Translate(const Quad& q, Pt delta)
-    {
-        Quad out;
-        for (int i = 0; i < 4; ++i) out.c[i] = Add(q.c[i], delta);
-        return out;
-    }
-
     /** The corners in drawing order around the outline: 0, 1, 3, 2. Adobe's
         numbering goes row by row, which is not a polygon. */
     inline int OutlineOrder(int step)
@@ -289,8 +294,8 @@ namespace fdmath
     }
 
     /** Reports whether the outline 0-1-3-2 crosses itself. A folded quad is
-        still something the renderer will draw, so this is a warning for the
-        editor to show, never a refusal. */
+        still something the renderer will draw, and the editor does not refuse
+        one; only the math test asks. */
     inline bool IsSelfIntersecting(const Quad& q)
     {
         auto segmentsCross = [](Pt a, Pt b, Pt c, Pt d) {
