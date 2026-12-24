@@ -52,7 +52,7 @@ public static class Res {
 }
 "@
 function Counters {
-    $p = Get-Process Illustrator | Select-Object -First 1
+    $p = Get-AiProcess | Select-Object -First 1
     $p.Refresh()
     [pscustomobject]@{ Handles = $p.HandleCount; Gdi = [Res]::GetGuiResources($p.Handle, 0); User = [Res]::GetGuiResources($p.Handle, 1); PrivateMB = [math]::Round($p.PrivateMemorySize64 / 1MB) }
 }
@@ -137,7 +137,7 @@ for ($i = 1; $i -le $Cycles; $i++) {
     Send-AiMessage 'editor corner' ([string] $corner) | Out-Null
     Send-AiMessage 'editor refresh' 'measure' | Out-Null
     Send-AiMessage 'tool select' 'Adobe Select Tool' | Out-Null
-    if (-not (Get-Process Illustrator -ErrorAction SilentlyContinue)) { $failures++; break }
+    if (-not (Get-AiProcess)) { $failures++; break }
     if ($i % 20 -eq 0) { $c = Counters; Say ("after {0}: handles {1}, GDI {2}, USER {3}, private {4} MB" -f $i, $c.Handles, $c.Gdi, $c.User, $c.PrivateMB) }
     if ($i -eq 20) { $settled = $c }
 }

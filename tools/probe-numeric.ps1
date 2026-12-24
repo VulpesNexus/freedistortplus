@@ -102,7 +102,7 @@ public static class Win {
 $WM_SETTEXT = 0x000C; $WM_COMMAND = 0x0111; $WM_KEYDOWN = 0x0100; $WM_KEYUP = 0x0101
 $EN_KILLFOCUS = 0x0200; $IDOK = 1; $IDCANCEL = 2; $kEdit = 2000; $kOffset = 2102; $kUndo = 2104; $kLink = 2105
 $WM_SYSKEYDOWN = 0x0104; $VK_MENU = 0x12
-$illustrator = [uint32] (Get-Process Illustrator | Select-Object -First 1).Id
+$illustrator = [uint32] (Get-AiProcess | Select-Object -First 1).Id
 
 function Dialog([int] $timeoutMs = 15000) {
     $deadline = (Get-Date).AddMilliseconds($timeoutMs)
@@ -268,7 +268,7 @@ Invoke-AiScript 'app.redraw(); "r";' | Out-Null
 
 # ---- arrow keys ----------------------------------------------------------------------
 
-$view = [Win]::DocumentView((Get-Process Illustrator | Select-Object -First 1).MainWindowHandle)
+$view = [Win]::DocumentView((Get-AiProcess | Select-Object -First 1).MainWindowHandle)
 function Arrow([int] $vk) { [Win]::PostMessageW($view, $WM_KEYDOWN, [IntPtr] $vk, [IntPtr]::Zero) | Out-Null; [Win]::PostMessageW($view, $WM_KEYUP, [IntPtr] $vk, [IntPtr]::Zero) | Out-Null; Start-Sleep -Milliseconds 400; Invoke-AiScript 'app.redraw(); "r";' | Out-Null }
 
 Fresh

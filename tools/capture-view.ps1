@@ -11,6 +11,8 @@
 #>
 param([Parameter(Mandatory)] [string] $Path)
 
+. (Join-Path $PSScriptRoot 'ai.ps1')
+
 Add-Type -AssemblyName System.Drawing
 Add-Type @"
 using System;
@@ -45,7 +47,7 @@ public static class ViewCapture {
 }
 "@
 [ViewCapture]::SetProcessDPIAware() | Out-Null
-$main = (Get-Process Illustrator | Select-Object -First 1).MainWindowHandle
+$main = (Get-AiProcess | Select-Object -First 1).MainWindowHandle
 $view = [ViewCapture]::View($main)
 if ($view -eq [IntPtr]::Zero) { 'no document view'; return }
 $r = New-Object ViewCapture+RECT

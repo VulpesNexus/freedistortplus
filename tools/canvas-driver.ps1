@@ -25,6 +25,8 @@ param(
     [switch] $Escape
 )
 
+. (Join-Path $PSScriptRoot 'ai.ps1')
+
 Add-Type @"
 using System;
 using System.Text;
@@ -56,7 +58,7 @@ public static class Canvas {
 }
 "@
 
-$main = (Get-Process Illustrator | Select-Object -First 1).MainWindowHandle
+$main = (Get-AiProcess | Select-Object -First 1).MainWindowHandle
 $view = [Canvas]::View($main)
 if ($view -eq [IntPtr]::Zero) { 'no document view window'; return }
 $lp = { param($x, $y) [IntPtr] ((([int] $y) -shl 16) -bor (([int] $x) -band 0xFFFF)) }

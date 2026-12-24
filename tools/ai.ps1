@@ -16,13 +16,50 @@
 
 $script:BridgePlugin = 'FreeDistortPlus'
 
+# Which Illustrator the tools drive: 30 is 2026, 31 is 2027. An environment
+# variable, so that a probe another script starts drives the same one.
+#
+# Two versions can be installed side by side, and a session of the other one is
+# somebody's work: nothing here may attach to it, quit it, or end it. So the
+# COM name carries the version, because the plain one means whichever version
+# was registered last, and processes are told apart by the file they run.
+$script:AiGeneration = if ($env:AI_GENERATION) { [int] $env:AI_GENERATION } else { 30 }
+$script:AiExe = 'C:\Program Files\Adobe\Adobe Illustrator {0}\Support Files\Contents\Windows\Illustrator.exe' -f (1996 + $script:AiGeneration)
+
+function Get-AiProcess {
+    <#
+    .SYNOPSIS
+        The running Illustrator that these tools drive, and no other version.
+    #>
+    Get-Process Illustrator -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $script:AiExe }
+}
+
+function Assert-NoOtherAi {
+    <#
+    .SYNOPSIS
+        Stops with a message when another version of Illustrator is open.
+    .DESCRIPTION
+        The workspace guard cannot tell two versions apart, and a probe that
+        moves windows or sends keys needs the desktop to itself. A process
+        that is on its way out no longer says which file it runs, so it gets a
+        few seconds to go before it counts.
+    #>
+    $deadline = (Get-Date).AddSeconds(5)
+    while (@(Get-Process Illustrator -ErrorAction SilentlyContinue | Where-Object { $_.Path -ne $script:AiExe }).Count) {
+        if ((Get-Date) -ge $deadline) {
+            throw ('Another Illustrator than the one these tools drive ({0}) is open. Close it and run this again.' -f (1996 + $script:AiGeneration))
+        }
+        Start-Sleep -Milliseconds 500
+    }
+}
+
 function Get-AiApp {
     [CmdletBinding()]
     param([int] $TimeoutSeconds = 180)
 
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     while ($true) {
-        try { return [Runtime.InteropServices.Marshal]::GetActiveObject('Illustrator.Application') }
+        try { return [Runtime.InteropServices.Marshal]::GetActiveObject('Illustrator.Application.' + $script:AiGeneration) }
         catch {
             if ((Get-Date) -ge $deadline) { throw 'Illustrator is not reachable over COM.' }
             Start-Sleep -Seconds 2
@@ -72,17 +109,17 @@ function Stop-Ai {
     [CmdletBinding()]
     param()
 
-    if (-not (Get-Process Illustrator -ErrorAction SilentlyContinue)) { return 'Illustrator was not running.' }
+    if (-not (Get-AiProcess)) { return 'Illustrator was not running.' }
     # Close documents first so nothing raises a save prompt, then use the Quit
     # menu command, which works where Application.Quit() sometimes does not.
     try { Invoke-AiScript 'while (app.documents.length > 0) { app.documents[0].close(SaveOptions.DONOTSAVECHANGES); }' | Out-Null } catch { }
     try { Invoke-AiScript 'app.executeMenuCommand("quit");' | Out-Null } catch { }
 
     $deadline = (Get-Date).AddSeconds(120)
-    while ((Get-Process Illustrator -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) {
+    while ((Get-AiProcess) -and (Get-Date) -lt $deadline) {
         Start-Sleep -Milliseconds 500
     }
-    if (Get-Process Illustrator -ErrorAction SilentlyContinue) { throw 'Illustrator did not quit.' }
+    if (Get-AiProcess) { throw 'Illustrator did not quit.' }
     Invoke-WorkspaceGuard Restore
     'Illustrator stopped.'
 }
@@ -93,11 +130,12 @@ function Invoke-WorkspaceGuard {
         Keeps a scripted Illustrator session from changing the saved workspace.
     .DESCRIPTION
         Illustrator saves its window placement and panel layout when it quits,
-        so a session launched minimized and then quit leaves that window, with
-        the panels reflowed to fit, as the saved layout. Start-Ai snapshots
-        the workspace before it launches Illustrator and Stop-Ai puts it back
-        after the quit. The guard lives outside this repository, in the
-        development workspace's tools; where it is absent, this does nothing.
+        so a session launched shown without activation and then quit leaves
+        its restored window, with the panels reflowed to fit, as the saved
+        layout. Start-Ai snapshots the workspace before it launches Illustrator
+        and Stop-Ai puts it back after the quit. The guard lives outside this
+        repository, in the development workspace's tools; where it is absent,
+        this does nothing.
     #>
     param([Parameter(Mandatory = $true)][ValidateSet('Save', 'Restore')][string] $Action)
 
@@ -119,23 +157,93 @@ function Wait-AiReady {
             (Get-AiApp -TimeoutSeconds 10).DoJavaScript('app.documents.length + "";') | Out-Null
             return $true
         }
-        catch { Start-Sleep -Seconds 2 }
+        catch {
+            # After a crash, Illustrator starts on a prompt offering to launch
+            # or to run diagnostics, and no script runs until it is answered.
+            # A posted click answers it without taking the mouse or the focus.
+            $running = Get-AiProcess | Select-Object -First 1
+            if ($running) { [AiLaunch]::AnswerCrashPrompt($running.Id) | Out-Null }
+            Start-Sleep -Seconds 2
+        }
     }
     return $false
 }
 
+if (-not ('AiLaunch' -as [type])) {
+    Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class AiLaunch {
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct STARTUPINFO { public int cb; public string lpReserved, lpDesktop, lpTitle; public int dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags; public short wShowWindow, cbReserved2; public IntPtr lpReserved2, hStdInput, hStdOutput, hStdError; }
+    [StructLayout(LayoutKind.Sequential)]
+    struct PROCESS_INFORMATION { public IntPtr hProcess, hThread; public int dwProcessId, dwThreadId; }
+    delegate bool EnumProc(IntPtr hwnd, IntPtr lParam);
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    static extern bool CreateProcessW(string app, string cmd, IntPtr pa, IntPtr ta, bool inherit, int flags, IntPtr env, string dir, ref STARTUPINFO si, out PROCESS_INFORMATION pi);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr lParam);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumProc cb, IntPtr lParam);
+    [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr hwnd, out int pid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr hwnd, StringBuilder text, int size);
+    [DllImport("user32.dll")] static extern bool PostMessageW(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam);
+
+    // STARTF_USESHOWWINDOW with SW_SHOWNOACTIVATE. Returns the process id,
+    // or the negated Win32 error.
+    public static int Start(string exe, string dir) {
+        var si = new STARTUPINFO();
+        si.cb = Marshal.SizeOf(si);
+        si.dwFlags = 1;
+        si.wShowWindow = 4;
+        PROCESS_INFORMATION pi;
+        if (!CreateProcessW(exe, "\"" + exe + "\"", IntPtr.Zero, IntPtr.Zero, false, 0, IntPtr.Zero, dir, ref si, out pi))
+            return -Marshal.GetLastWin32Error();
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+        return pi.dwProcessId;
+    }
+
+    // Posts BM_CLICK to the prompt's "Launch Illustrator" button.
+    public static bool AnswerCrashPrompt(int pid) {
+        bool clicked = false;
+        EnumWindows((top, unused) => {
+            int owner;
+            GetWindowThreadProcessId(top, out owner);
+            if (owner != pid) return true;
+            EnumChildWindows(top, (child, unused2) => {
+                var text = new StringBuilder(128);
+                GetWindowTextW(child, text, text.Capacity);
+                if (text.ToString() != "&Launch Illustrator") return true;
+                PostMessageW(child, 0x00F5, IntPtr.Zero, IntPtr.Zero);
+                clicked = true;
+                return false;
+            }, IntPtr.Zero);
+            return !clicked;
+        }, IntPtr.Zero);
+        return clicked;
+    }
+}
+"@
+}
+
 function Start-Ai {
     [CmdletBinding()]
-    param([string] $Exe = 'C:\Program Files\Adobe\Adobe Illustrator 2026\Support Files\Contents\Windows\Illustrator.exe')
+    param()
 
-    # Minimized, so a restart for a deploy does not take the foreground from
-    # whoever is using the machine. Started in Illustrator's own folder: a
-    # process inherits its working directory, and Illustrator's helpers
-    # (CEPHtmlEngine, the crash processor) outlive it holding whatever folder
-    # the caller was in, which then cannot be renamed.
-    if (-not (Get-Process Illustrator -ErrorAction SilentlyContinue)) {
+    Assert-NoOtherAi
+
+    # Shown but never activated, so a restart for a deploy does not take the
+    # foreground from whoever is using the machine; Start-Process activates
+    # the window, minimized or not. Not minimized, because a capture of the
+    # document view came out blank from a minimized one. Started in
+    # Illustrator's own folder: a process inherits its working directory, and
+    # Illustrator's helpers (CEPHtmlEngine, the crash processor) outlive it
+    # holding whatever folder the caller was in, which then cannot be renamed.
+    if (-not (Get-AiProcess)) {
         Invoke-WorkspaceGuard Save
-        Start-Process $Exe -WindowStyle Minimized -WorkingDirectory (Split-Path -Parent $Exe)
+        $id = [AiLaunch]::Start($script:AiExe, (Split-Path -Parent $script:AiExe))
+        if ($id -le 0) { throw ('Illustrator could not be started: Win32 error {0}.' -f (-$id)) }
     }
     if (-not (Wait-AiReady)) { throw 'Illustrator started but never became ready to run a script.' }
     'Illustrator running.'
@@ -321,7 +429,7 @@ function Get-AiAdditionalPluginFolder {
         records it, or an empty string when it is not set.
     #>
     [CmdletBinding()]
-    param([int] $Generation = 30)
+    param([int] $Generation = $script:AiGeneration)
 
     $roaming = [Environment]::GetFolderPath('ApplicationData')
     $locale = 'en_US'
@@ -406,7 +514,7 @@ function Invoke-FreeDistortDialog {
         [int] $TimeoutSeconds = 30
     )
 
-    $driver = Start-Job -FilePath (Join-Path $PSScriptRoot 'dialog-driver.ps1') -ArgumentList $TimeoutSeconds, $Button, $ShotPrefix, $Drag
+    $driver = Start-Job -FilePath (Join-Path $PSScriptRoot 'dialog-driver.ps1') -ArgumentList $TimeoutSeconds, $Button, $ShotPrefix, $Drag, '', $script:AiExe
     Start-Sleep -Milliseconds 1500
     Invoke-AiScript 'app.userInteractionLevel = UserInteractionLevel.DISPLAYALERTS; "on";' | Out-Null
     try { $result = Send-AiMessage 'edit effect' ([string] $Effect) }

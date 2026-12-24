@@ -174,7 +174,7 @@ public static class AppearanceWin {
 
 $WM_SETTEXT = 0x000C; $WM_COMMAND = 0x0111; $WM_KEYDOWN = 0x0100; $WM_KEYUP = 0x0101
 $EN_KILLFOCUS = 0x0200; $IDOK = 1; $IDCANCEL = 2; $kEdit = 2000
-$illustrator = [uint32] (Get-Process Illustrator | Select-Object -First 1).Id
+$illustrator = [uint32] (Get-AiProcess | Select-Object -First 1).Id
 
 function Dialog([int] $timeoutMs = 15000) {
     $deadline = (Get-Date).AddMilliseconds($timeoutMs)
@@ -209,7 +209,7 @@ function Session([int] $corner, [scriptblock] $work) {
     return $said
 }
 function Arrow([int] $vk) {
-    $view = [AppearanceWin]::DocumentView((Get-Process Illustrator | Select-Object -First 1).MainWindowHandle)
+    $view = [AppearanceWin]::DocumentView((Get-AiProcess | Select-Object -First 1).MainWindowHandle)
     [AppearanceWin]::PostMessageW($view, $WM_KEYDOWN, [IntPtr] $vk, [IntPtr]::Zero) | Out-Null
     [AppearanceWin]::PostMessageW($view, $WM_KEYUP, [IntPtr] $vk, [IntPtr]::Zero) | Out-Null
     Start-Sleep -Milliseconds 400

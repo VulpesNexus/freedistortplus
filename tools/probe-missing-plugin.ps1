@@ -30,6 +30,8 @@ param([ValidateSet('author', 'absent', 'return', 'all')] [string] $Phase = 'all'
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'ai.ps1')
+# Before the plugin is taken out, not after.
+Assert-NoOtherAi
 $repo = Split-Path -Parent $PSScriptRoot
 $evidence = Join-Path $repo 'docs\evidence'
 $state = Join-Path ([IO.Path]::GetTempPath()) 'fdp-probes'
@@ -107,7 +109,7 @@ function Phase-Absent {
     Initialize-AiSession | Out-Null
     Check 'absent' 'the plugin is not loaded' 'absent' $(if (Loaded 'FreeDistortPlus') { 'loaded' } else { 'absent' }) (-not (Loaded 'FreeDistortPlus'))
 
-    $watch = Start-Job -FilePath (Join-Path $PSScriptRoot 'watch-alerts.ps1') -ArgumentList 25, (Join-Path $evidence 'missing-plugin-alert')
+    $watch = Start-Job -FilePath (Join-Path $PSScriptRoot 'watch-alerts.ps1') -ArgumentList 25, (Join-Path $evidence 'missing-plugin-alert'), $script:AiExe
     Start-Sleep -Milliseconds 1500
     Open-Doc | Out-Null
     Start-Sleep -Seconds 3
@@ -128,7 +130,7 @@ function Phase-Absent {
         Check 'absent' 'the appearance, read by another plugin, is Adobe Free Distort' 'Adobe Free Distort' $names ($names -eq 'Adobe Free Distort')
         # Adobe's dialog, opened the way a double-click opens it. The handle
         # positions are this fixture's after the author phase's drag.
-        $driver = Start-Job -FilePath (Join-Path $PSScriptRoot 'dialog-driver.ps1') -ArgumentList 30, 'ok', (Join-Path $evidence 'missing-plugin-vanilla'), @(237, 191, 265, 211)
+        $driver = Start-Job -FilePath (Join-Path $PSScriptRoot 'dialog-driver.ps1') -ArgumentList 30, 'ok', (Join-Path $evidence 'missing-plugin-vanilla'), @(237, 191, 265, 211), '', $script:AiExe
         Start-Sleep -Milliseconds 1500
         Invoke-AiScript 'app.userInteractionLevel = UserInteractionLevel.DISPLAYALERTS; "on";' | Out-Null
         try { $opened = Invoke-AiScript "app.sendScriptMessage('LiveShear', 'edit effect', '0');" }
@@ -195,12 +197,12 @@ switch ($Phase) {
             # runs, and one that hangs never quits. This one started without the
             # plugin, so it does not hold the file.
             [IO.File]::Copy((Join-Path $repo 'build\Release\FreeDistortPlus.aip'), (Join-Path $folder 'FreeDistortPlus.aip'), $true)
-            if (Get-Process Illustrator -ErrorAction SilentlyContinue) { try { Stop-Ai | Out-Null } catch { } }
+            if (Get-AiProcess) { try { Stop-Ai | Out-Null } catch { } }
             # A crashing Illustrator lingers while Windows writes its dump.
             $deadline = (Get-Date).AddMinutes(4)
-            while ((Get-Process Illustrator -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
+            while ((Get-AiProcess) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
         }
-        if (Get-Process Illustrator -ErrorAction SilentlyContinue) { throw 'Illustrator did not quit.' }
+        if (Get-AiProcess) { throw 'Illustrator did not quit.' }
         Start-Ai | Out-Null
         Phase-Return
     }

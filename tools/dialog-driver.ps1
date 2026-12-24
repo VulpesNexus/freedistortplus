@@ -14,7 +14,8 @@ param(
     [ValidateSet('ok', 'cancel')] [string] $Button = 'ok',
     [string] $ShotPrefix = '',
     [int[]] $Drag = @(),          # x1,y1,x2,y2 in the view's client pixels
-    [string] $OutFile = ''
+    [string] $OutFile = '',
+    [string] $AiExe = ''          # the Illustrator to work in, as ai.ps1 names it
 )
 
 Add-Type -AssemblyName System.Drawing
@@ -69,7 +70,7 @@ function Shot([IntPtr] $h, [string] $path) {
 }
 
 $log = New-Object Collections.Generic.List[string]
-$pid0 = [uint32] (Get-Process Illustrator | Select-Object -First 1).Id
+$pid0 = [uint32] (Get-Process Illustrator | Where-Object { $_.Path -eq $AiExe } | Select-Object -First 1).Id
 $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
 $dlg = [IntPtr]::Zero
 while ((Get-Date) -lt $deadline -and $dlg -eq [IntPtr]::Zero) {

@@ -35,13 +35,14 @@ The script touches only *FreeDistortPlus.aip*; other plugins in the folder are l
 
 ## Tests
 
-One test needs no Illustrator. It compiles *QuadMath.h* unmodified and checks it against host measurements and against the invariants of every editing mode:
+Two tests need no Illustrator. The first compiles *QuadMath.h* unmodified and checks it against host measurements and against the invariants of every editing mode; the second checks, on made-up processes, that the tools act only on the Illustrator they drive:
 
 ```powershell
 .\tools\run-mathtest.ps1
+.\tools\test-helpers.ps1
 ```
 
-The rest drive a real Illustrator over COM, with the plugin installed. They work only in their own documents, *fdp-probe.ai* in points and *fdp-probe-mm.ai* in millimeters, in the temp folder, found by name, and never in whatever document happens to be open. They leave both open: a script that closes one document and activates another is where Illustrator 30.7.0 crashes (section M of the investigation):
+The rest drive a real Illustrator over COM, with the plugin installed. They drive Illustrator 2026, or Illustrator 2027 when the environment variable `AI_GENERATION` is `31`, and some of them quit and restart that version without saving, so save your work there first. A session of another version is never quit or ended: while one is open, the tools do not start Illustrator, and a tool that has to restart it stops with a message. They work only in their own documents, *fdp-probe.ai* in points and *fdp-probe-mm.ai* in millimeters, in the temp folder, found by name, and never in whatever document happens to be open. They leave both open: a script that closes one document and activates another is where Illustrator 30.7.0 crashes (section M of the investigation):
 
 ```powershell
 .\tools\probe-poc.ps1            # the plugin and Adobe's own dialog edit the same state
@@ -147,7 +148,7 @@ The binary that ships is the binary that was tested, so nothing is rebuilt after
 
 1. Set the version in *plugin/Source/FDPID.h* and commit, so the working tree is clean.
 2. `.\tools\probe-build.ps1` rebuilds both configurations and records the Release binary in *docs/evidence/build.txt*: warnings, identity, runtime, dependencies, embedded paths, and its SHA-256.
-3. `.\tools\install.ps1`, restart Illustrator, and `.\tools\run-detached.ps1 -Probe run-suite.ps1`. The suite checks before every probe that Illustrator renders a Free Distort, and stops if it does not. Keep Illustrator's window restored rather than minimized: `Start-Ai` in *tools/ai.ps1* starts it minimized so it does not take the foreground, and a capture of the document view behind the corners dialog came out blank that way.
+3. `.\tools\install.ps1`, restart Illustrator, and `.\tools\run-detached.ps1 -Probe run-suite.ps1`. The suite checks before every probe that Illustrator renders a Free Distort, and stops if it does not. Keep Illustrator's window restored rather than minimized: a capture of the document view behind the corners dialog came out blank from a minimized one. `Start-Ai` in *tools/ai.ps1* shows it without taking the foreground.
 4. The checks made by hand: *record-manual-drag.ps1*, *record-manual-checks.ps1*, *record-manual-appearance.ps1*, and *record-manual-snap.ps1*. Then `.\tools\capture-harness.ps1`, *tools/capture-view.ps1* for *editor-handles-on-canvas.png*, and `python .\tools\make-support-matrix.py`.
 5. `.\tools\make-release.ps1` refuses to pack unless the binary is the one *build.txt* records and the one installed, every evidence file postdates the build, and no check failed. It writes *dist\FreeDistortPlus-\<version>.zip*, and the symbol file beside it rather than inside it.
 

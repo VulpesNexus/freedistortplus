@@ -32,6 +32,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'ai.ps1')
+# Before the plugin is taken out, not after.
+Assert-NoOtherAi
 $repo = Split-Path -Parent $PSScriptRoot
 $folder = Get-AiAdditionalPluginFolder
 if (-not $folder) { throw "Illustrator's Additional Plug-ins Folder is not set." }
@@ -51,8 +53,8 @@ $log = New-Object Collections.Generic.List[string]
 function Say([string] $s) { $log.Add($s); Write-Output $s }
 function WaitGone {
     $deadline = (Get-Date).AddMinutes(4)
-    while ((Get-Process Illustrator -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
-    if (Get-Process Illustrator -ErrorAction SilentlyContinue) { throw 'Illustrator did not exit within four minutes.' }
+    while ((Get-AiProcess) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
+    if (Get-AiProcess) { throw 'Illustrator did not exit within four minutes.' }
 }
 function Faults([datetime] $since) {
     @(Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = 1000; StartTime = $since } -ErrorAction SilentlyContinue |
@@ -108,7 +110,7 @@ $tally = @{}
 try {
     for ($round = 1; $round -le $Rounds; $round++) {
         foreach ($arm in $Arms) {
-            if (Get-Process Illustrator -ErrorAction SilentlyContinue) { Stop-Ai | Out-Null }
+            if (Get-AiProcess) { Stop-Ai | Out-Null }
             WaitGone
             Set-Folder $arm
             $present = @(Get-ChildItem $folder -Filter *.aip | ForEach-Object { $_.BaseName }) -join ', '
@@ -122,7 +124,7 @@ try {
             $env:FDP_STEPLOG = ''
             # Long enough for a fault right after the last call to reach the log.
             Start-Sleep -Seconds 15
-            try { if (Get-Process Illustrator -ErrorAction SilentlyContinue) { Stop-Ai | Out-Null } } catch { }
+            try { if (Get-AiProcess) { Stop-Ai | Out-Null } } catch { }
             WaitGone
             $faults = @(Faults $since)
             $last = if ($faults.Count) { (@([IO.File]::ReadAllLines($steps) | Where-Object { $_ }) | Select-Object -Last 1) -replace '^\S+\s+', '' } else { '' }
@@ -136,7 +138,7 @@ try {
 }
 finally {
     $env:FDP_STEPLOG = ''
-    if (Get-Process Illustrator -ErrorAction SilentlyContinue) { try { Stop-Ai | Out-Null } catch { } }
+    if (Get-AiProcess) { try { Stop-Ai | Out-Null } catch { } }
     try { WaitGone } catch { }
     Set-Folder 'installed'
     Start-Ai | Out-Null

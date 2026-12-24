@@ -15,7 +15,8 @@
 #>
 param(
     [int] $Seconds = 60,
-    [string] $ShotPrefix = ''
+    [string] $ShotPrefix = '',
+    [Parameter(Mandatory)] [string] $AiExe   # the Illustrator to watch, as ai.ps1 names it
 )
 
 Add-Type -AssemblyName System.Drawing
@@ -37,13 +38,16 @@ public static class AlertWatch {
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
     public static string Cls(IntPtr h) { var s = new StringBuilder(128); GetClassNameW(h, s, 128); return s.ToString(); }
     public static string Txt(IntPtr h) { var s = new StringBuilder(512); GetWindowTextW(h, s, 512); return s.ToString(); }
-    public static List<IntPtr> Dialogs() {
+    public static List<IntPtr> Dialogs(string exe) {
         var list = new List<IntPtr>();
         EnumWindows(delegate(IntPtr h, IntPtr l) {
             uint pid;
             GetWindowThreadProcessId(h, out pid);
             if (IsWindowVisible(h) && Cls(h) == "#32770") {
-                try { if (System.Diagnostics.Process.GetProcessById((int) pid).ProcessName == "Illustrator") list.Add(h); } catch { }
+                try {
+                    var p = System.Diagnostics.Process.GetProcessById((int) pid);
+                    if (p.ProcessName == "Illustrator" && string.Equals(p.MainModule.FileName, exe, StringComparison.OrdinalIgnoreCase)) list.Add(h);
+                } catch { }
             }
             return true;
         }, IntPtr.Zero);
@@ -53,11 +57,11 @@ public static class AlertWatch {
 "@
 
 $seen = @{}
-foreach ($h in [AlertWatch]::Dialogs()) { $seen[$h.ToInt64()] = $true }
+foreach ($h in [AlertWatch]::Dialogs($AiExe)) { $seen[$h.ToInt64()] = $true }
 $count = 0
 $deadline = (Get-Date).AddSeconds($Seconds)
 while ((Get-Date) -lt $deadline) {
-    foreach ($h in [AlertWatch]::Dialogs()) {
+    foreach ($h in [AlertWatch]::Dialogs($AiExe)) {
         if ($seen.ContainsKey($h.ToInt64())) { continue }
         $seen[$h.ToInt64()] = $true
         $count++

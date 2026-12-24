@@ -33,11 +33,11 @@ function Say([string] $s) { $log.Add($s); Write-Output $s }
 
 function WaitGone {
     $deadline = (Get-Date).AddMinutes(3)
-    while ((Get-Process Illustrator -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
+    while ((Get-AiProcess) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
 }
 
 function Run([string] $tool, [int] $n) {
-    if (Get-Process Illustrator -ErrorAction SilentlyContinue) { Stop-Ai | Out-Null }
+    if (Get-AiProcess) { Stop-Ai | Out-Null }
     WaitGone
     Start-Ai | Out-Null
     $env:FDP_STEPLOG = Join-Path $scratch 'fdp-crash-steps.txt'
@@ -76,7 +76,8 @@ function Run([string] $tool, [int] $n) {
         Where-Object { $_.Message -match 'Illustrator\.exe' } | Select-Object -First 1
     $offset = if ($fault) { ([regex]::Match($fault.Message, 'Fault offset: (0x[0-9a-fA-F]+)')).Groups[1].Value } else { '' }
     $last = (Get-Content (Join-Path $scratch 'fdp-crash-steps.txt') -ErrorAction SilentlyContinue | Where-Object { $_ } | Select-Object -Last 1)
-    $installed = Test-Path (Join-Path (Join-Path $env:LOCALAPPDATA 'Adobe Illustrator Plug-ins\30') 'FreeDistortPlus.aip')
+    $folder = Get-AiAdditionalPluginFolder
+    $installed = $folder -and (Test-Path (Join-Path $folder 'FreeDistortPlus.aip'))
     $outcome = "{0} (FreeDistortPlus.aip {1})" -f $outcome, $(if ($installed) { 'installed' } else { 'not installed' })
     $status = if ($outcome -like 'survived*') { 'PASS' } else { 'FAIL' }
     $observed = if ($offset) { "{0}; fault offset {1}; last call: {2}" -f $outcome, $offset, (Hide-Personal ([string] $last)) } else { $outcome }
@@ -91,7 +92,7 @@ $transcript = Join-Path $evidence 'crash-sequence.txt'
 if (Test-Path $transcript) { foreach ($l in [IO.File]::ReadAllLines($transcript)) { $log.Add($l) } }
 Say ('FreeDistort+ -- the copy, PDF, close, reopen, close, new document sequence, variant {0}, {1}' -f $Variant, (Get-Date -Format 'yyyy-MM-dd HH:mm'))
 for ($n = 1; $n -le $Runs; $n++) { foreach ($tool in $Tools) { Run $tool $n } }
-if (Get-Process Illustrator -ErrorAction SilentlyContinue) { try { Stop-Ai | Out-Null } catch { } }
+if (Get-AiProcess) { try { Stop-Ai | Out-Null } catch { } }
 WaitGone
 Start-Ai | Out-Null
 Save-ProbeResults -Path (Join-Path $evidence 'crash-sequence.tsv')

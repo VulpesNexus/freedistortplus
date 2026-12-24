@@ -105,7 +105,7 @@ if (Test-Path $dumpbin) {
     $unexpected = @($ours | Where-Object { $_ -notmatch $system -and $_ -notmatch '^api-ms-win-crt-' -and $_ -notmatch '^(MSVCP140|VCRUNTIME140)(_\w+)?\.dll$' })
     Check 'nothing is linked but Windows and the C runtime' ($unexpected.Count -eq 0) $(if ($unexpected.Count -eq 0) { 'no SDK, developer, or test-harness DLL is named' } else { 'unexpected: ' + ($unexpected -join ', ') })
 
-    $hostExe = 'C:\Program Files\Adobe\Adobe Illustrator 2026\Support Files\Contents\Windows\Illustrator.exe'
+    $hostExe = $script:AiExe
     if (Test-Path $hostExe) {
         $needed = @($ours | Where-Object { $_ -match '^(MSVCP140|VCRUNTIME140)(_\w+)?\.dll$' })
         $hostNeeds = @((& $dumpbin /dependents $hostExe) -match '^\s+\S+\.dll\s*$' | ForEach-Object { $_.Trim() })

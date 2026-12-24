@@ -24,6 +24,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'ai.ps1')
+Assert-NoOtherAi
 $repo = Split-Path -Parent $PSScriptRoot
 $evidence = Join-Path $repo 'docs\evidence'
 $env:PYTHONIOENCODING = 'utf-8'
@@ -63,13 +64,17 @@ function Test-AiRenders {
 $started = Get-Date
 foreach ($p in $probes) {
     if ($Skip -contains $p.Name) { Write-Output ("skip {0}" -f $p.Name); continue }
+    # Another version opened by hand since the run began ends the run here:
+    # every probe left would otherwise fail on a host that may not start.
+    try { Assert-NoOtherAi }
+    catch { Write-Output ('STOPPED before {0}: {1}' -f $p.Name, $_.Exception.Message); break }
     $t0 = Get-Date
     try {
         # After a crash the dying process can linger while its dump is
         # written, answering nothing; wait it out, then start afresh.
         $deadline = (Get-Date).AddMinutes(3)
-        while ((Get-Process Illustrator -ErrorAction SilentlyContinue) -and -not (Wait-AiReady -TimeoutSeconds 20) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 5 }
-        if (-not (Get-Process Illustrator -ErrorAction SilentlyContinue)) { Start-Ai | Out-Null }
+        while ((Get-AiProcess) -and -not (Wait-AiReady -TimeoutSeconds 20) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 5 }
+        if (-not (Get-AiProcess)) { Start-Ai | Out-Null }
         if (-not (Test-AiRenders)) {
             Write-Output ("host did not render Free Distort before {0}; restarting Illustrator" -f $p.Name)
             Restart-Ai | Out-Null
