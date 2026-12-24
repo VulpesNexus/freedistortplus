@@ -452,6 +452,20 @@ function Get-AiAdditionalPluginFolder {
     [Text.Encoding]::UTF8.GetString($bytes)
 }
 
+function Get-AiSdkYear {
+    <#
+    .SYNOPSIS
+        Which Illustrator an SDK folder is for, 2026 or 2027, as its own
+        header says, or 0 when it does not.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory, Position = 0)] [string] $SdkRoot)
+
+    $header = [IO.File]::ReadAllText((Join-Path $SdkRoot 'illustratorapi\illustrator\AITypes.h'))
+    $m = [regex]::Match($header, '(?m)^#define\s+kPluginInterfaceVersion\s+kPluginInterfaceVersion(\d\d)\d{3}\b')
+    if ($m.Success) { 1996 + [int] $m.Groups[1].Value } else { 0 }
+}
+
 function Get-VcToolchain {
     <#
     .SYNOPSIS

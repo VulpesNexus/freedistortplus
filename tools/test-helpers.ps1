@@ -1,13 +1,15 @@
 <#
 .SYNOPSIS
-    Checks that the tools act only on the Illustrator they drive.
+    Checks that the tools act only on the Illustrator they drive, and build
+    for the Illustrator they are asked to.
 
 .DESCRIPTION
     The tools quit, and when that fails end, the Illustrator they drive. With
     two versions installed they once could not tell which one was open, and
     would have ended a session of the other version with its unsaved work.
     This checks, on made-up processes, that they leave that one alone. The
-    real process list, COM, and Illustrator are never touched.
+    real process list, COM, and Illustrator are never touched. A made-up SDK
+    folder shows that a build for one year refuses the SDK of another.
 #>
 [CmdletBinding()]
 param()
@@ -58,6 +60,21 @@ $byName = @(Get-ChildItem -Path $PSScriptRoot -Filter *.ps1 | Where-Object { $_.
             Select-String -Pattern 'Stop-Process -Name', "GetActiveObject\('Illustrator\.Application'\)", 'Get-Process Illustrator(?!.*\.Path)' |
             ForEach-Object { '{0}:{1}' -f $_.Filename, $_.LineNumber })
 Check 'no tool finds, ends, or attaches to an Illustrator by name alone' ($byName.Count -eq 0) ($byName -join ', ')
+
+# A build for one Illustrator with the SDK of the other would look like any
+# other build.
+$sdk = Join-Path ([IO.Path]::GetTempPath()) ('fdp-sdk-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+$null = New-Item -ItemType Directory -Force -Path (Join-Path $sdk 'illustratorapi\illustrator')
+[IO.File]::WriteAllText((Join-Path $sdk 'illustratorapi\illustrator\AILiveEffect.h'), '')
+[IO.File]::WriteAllText((Join-Path $sdk 'illustratorapi\illustrator\AITypes.h'),
+    "#define kPluginInterfaceVersion30081    0x30000081`r`n#define kPluginInterfaceVersion31001    0x31000001`r`n#define kPluginInterfaceVersion`t`t`tkPluginInterfaceVersion31001`r`n")
+try {
+    $year = Get-AiSdkYear $sdk
+    Check 'an SDK says which Illustrator it is for' ($year -eq 2027) "said $year"
+    $said = Get-Refusal { & (Join-Path $PSScriptRoot 'build.ps1') -Year 2026 -SdkRoot $sdk }
+    Check 'and a build for another year refuses it' ($said -eq 'The SDK is the one for Illustrator 2027, not 2026.') $said
+}
+finally { [IO.Directory]::Delete($sdk, $true) }
 
 Write-Output ''
 Write-Output ("{0} passed, {1} failed" -f $script:pass, $script:fail)

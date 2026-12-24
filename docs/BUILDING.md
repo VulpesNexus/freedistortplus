@@ -8,7 +8,7 @@ Everything here was done on Windows 11 with Visual Studio 2022, against Adobe Il
 | --- | --- |
 | Toolchain | Visual Studio 2022, *Desktop development with C++* workload (platform toolset v143, C++17) |
 | Windows SDK | 10.0 or later |
-| Illustrator SDK | Adobe Illustrator 2026 SDK, build 114 |
+| Illustrator SDK | Adobe Illustrator 2026 SDK, build 114, or Adobe Illustrator 2027 SDK, build 84 |
 | Python | 3.x on *PATH*: the SDK's *tools/pipl/create_pipl.py* runs as a prebuild step, and *tools/solve-mapping.py* reads the mapping evidence |
 | Architecture | x64 only |
 
@@ -21,6 +21,13 @@ $env:AI_SDK_ROOT = "<path to>\Adobe Illustrator 2026 SDK"
 
 The build writes *build\Release\FreeDistortPlus.aip*.
 
+To build for Illustrator 2026 and for Illustrator 2027 side by side, name the year and the SDK that goes with it. Each result goes into a folder of its own, *build\2026\Release* or *build\2027\Release*, and an SDK of the other year is refused:
+
+```powershell
+.\tools\build.ps1 -Year 2026 -SdkRoot "<path to>\Adobe Illustrator 2026 SDK"
+.\tools\build.ps1 -Year 2027 -SdkRoot "<path to>\Adobe Illustrator 2027 SDK"
+```
+
 ## Installing what you built
 
 The plugin goes in Illustrator's Additional Plug-ins Folder, the one per-generation folder every plugin shares: *%LOCALAPPDATA%\Adobe Illustrator Plug-ins\30* for Illustrator 2026, *%LOCALAPPDATA%\Adobe Illustrator Plug-ins\31* for Illustrator 2027 (`-Year 2027`). Point *Edit > Preferences > Plug-ins & Scratch Disks > Additional Plug-ins Folder* at it once. Then, with Illustrator closed:
@@ -31,11 +38,13 @@ The plugin goes in Illustrator's Additional Plug-ins Folder, the one per-generat
 .\tools\install.ps1 -Uninstall   # take it out again
 ```
 
+These install *build\Release\FreeDistortPlus.aip*. For the build of one year, name it: `.\tools\install.ps1 -Year 2027 -Binary build\2027\Release\FreeDistortPlus.aip`.
+
 The script touches only *FreeDistortPlus.aip*; other plugins in the folder are left alone. It refuses to run while Illustrator is open, because Illustrator reads plugin folders only at startup and holds a loaded plugin open.
 
 ## Tests
 
-Two tests need no Illustrator. The first compiles *QuadMath.h* unmodified and checks it against host measurements and against the invariants of every editing mode; the second checks, on made-up processes, that the tools act only on the Illustrator they drive:
+Two tests need no Illustrator. The first compiles *QuadMath.h* unmodified and checks it against host measurements and against the invariants of every editing mode; the second checks, on made-up processes and a made-up SDK, that the tools act only on the Illustrator they drive and build only with the SDK of the year they are asked for:
 
 ```powershell
 .\tools\run-mathtest.ps1

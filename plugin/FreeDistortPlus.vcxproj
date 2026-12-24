@@ -38,9 +38,12 @@
 
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
 
+  <!-- /p:FDPYear=2026 or 2027 keeps the build for one Illustrator in a folder
+       of its own (tools/build.ps1 -Year). It does not choose the SDK. -->
   <PropertyGroup>
-    <OutDir>$(MSBuildProjectDirectory)\..\build\$(Configuration)\</OutDir>
-    <IntDir>$(MSBuildProjectDirectory)\..\build\obj\$(Configuration)\</IntDir>
+    <FDPYearFolder Condition="'$(FDPYear)' != ''">$(FDPYear)\</FDPYearFolder>
+    <OutDir>$(MSBuildProjectDirectory)\..\build\$(FDPYearFolder)$(Configuration)\</OutDir>
+    <IntDir>$(MSBuildProjectDirectory)\..\build\obj\$(FDPYearFolder)$(Configuration)\</IntDir>
     <TargetName>FreeDistortPlus</TargetName>
     <TargetExt>.aip</TargetExt>
     <LinkIncremental>false</LinkIncremental>

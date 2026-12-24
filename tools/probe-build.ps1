@@ -24,7 +24,7 @@ $ErrorActionPreference = 'Stop'
 
 $repo = Split-Path -Parent $PSScriptRoot
 $outPath = Join-Path $repo 'docs\evidence\build.txt'
-if (-not $SdkRoot) { throw 'Set AI_SDK_ROOT, or pass -SdkRoot, to point at your copy of the Adobe Illustrator 2026 SDK.' }
+if (-not $SdkRoot) { throw 'Set AI_SDK_ROOT, or pass -SdkRoot, to point at your copy of the Adobe Illustrator SDK.' }
 
 $log = New-Object Collections.Generic.List[string]
 function Note([string] $line) { $log.Add($line); Write-Output $line }
@@ -39,7 +39,7 @@ function Check([string] $name, [bool] $ok, [string] $detail) {
 Start-ProbeResults -Probe 'build'
 $toolchain = Get-VcToolchain
 Note ('FreeDistort+ -- the built artifact, {0}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm'))
-Note ("Toolchain: MSVC {0}; Adobe Illustrator 2026 SDK" -f $toolchain.Version)
+Note ("Toolchain: MSVC {0}; Adobe Illustrator {1} SDK" -f $toolchain.Version, (Get-AiSdkYear $SdkRoot))
 
 # Which source this artifact came from. A binary nobody can trace to a commit
 # cannot be rebuilt or explained.
