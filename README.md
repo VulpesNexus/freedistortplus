@@ -37,14 +37,14 @@ No administrator rights are needed. Install only one copy: the same file name in
 6. Click a handle to select that corner, then use the arrow keys to move it by Illustrator's *Keyboard Increment*, ten times as far with *Shift*. With no corner selected, the arrow keys move the artwork as usual.
 7. Each drag, each dialog, and each arrow key press is one step in *Edit > Undo*.
 
-Double-clicking *Free Distort* in the *Appearance* panel still opens Adobe's dialog. When there is nothing the plugin can edit, such as several objects selected or an embedded image, a double-click on the tool, the menu command, or a click on the canvas says why.
+Double-clicking *Free Distort* in the *Appearance* panel still opens Adobe's dialog. When there is nothing the plugin can edit, such as several objects selected or an image, a double-click on the tool, the menu command, or a click on the canvas says why.
 
 ## What it does not do
 
 - No macOS build, and one object at a time.
 - *Shift+Alt* makes the edge converge, but the artwork inside is not foreshortened the way *Free Transform*'s perspective foreshortens it: Adobe's *Free Distort* cannot store that.
 - The outline during a drag needs the *Free Distort*'s result to be the whole appearance: the last effect, or inside the only fill or stroke that is drawn. Otherwise a drag shows only the handles until you release. Illustrator itself does not redraw the artwork inside a tool's drag.
-- No reference point, rotate, or scale handles yet. Raster images are declined, with a reason.
+- No reference point, rotate, or scale handles yet. Images, embedded or linked, are declined, with a reason.
 
 Every feature and its status is in [docs/FREE_DISTORT_SUPPORT_MATRIX.md](docs/FREE_DISTORT_SUPPORT_MATRIX.md).
 

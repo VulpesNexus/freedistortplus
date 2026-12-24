@@ -615,6 +615,7 @@ std::string DistortEditor::ExplanationFor(const std::string& why)
         { "nothing is selected", "FreeDistort+ cannot edit without a selection. Select one object." },
         { "more than one object is selected", "FreeDistort+ cannot edit multiple objects at once. Select only one object." },
         { "Free Distort does not change raster images", "FreeDistort+ cannot edit raster images. Free Distort leaves them unchanged." },
+        { "Free Distort does not change linked files", "FreeDistort+ cannot edit a linked file. Free Distort leaves it unchanged." },
         { "the input art has no area to distort", "FreeDistort+ cannot edit an object with no width or height, such as a straight line." },
         { "this Free Distort's stored source has no width or no height",
           "FreeDistort+ cannot edit this Free Distort, because its stored source has no width or height. Double-click it in the Appearance panel and click OK to repair it." },
@@ -728,6 +729,12 @@ bool DistortEditor::Retarget(bool measure)
     if (artType == kRasterArt)
     {
         t.why = "Free Distort does not change raster images";
+        fTarget = t;
+        return false;
+    }
+    if (artType == kPlacedArt)
+    {
+        t.why = "Free Distort does not change linked files";
         fTarget = t;
         return false;
     }

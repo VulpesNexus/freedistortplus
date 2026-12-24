@@ -126,7 +126,7 @@ FEATURES = [
      [("support", "retyping the live text redraws it")]),
     ("capability", "Adobe's Free Distort item and Apply Last Effect beside this command", "yes", "unaffected", "n/a",
      [("persistence", "Apply Last Effect repeats it")]),
-    ("refusal", "Declines what it cannot show truthfully: raster images, and a source frame with no width or height", "n/a", "yes, with a reason", "nothing stored",
+    ("refusal", "Declines what it cannot show truthfully: images, and a source frame with no width or height", "n/a", "yes, with a reason", "nothing stored",
      [("support", "the editor declines art"), ("editor", "source frame has no width is not edited")]),
     ("capability", "Reads a source quad that is not a rectangle exactly as Adobe's renderer does", "converts it to a rectangle on OK, drawing unchanged", "yes, and checks its reading against Adobe's own commit", "yes",
      [("source-reading", "fits every case"), ("source-reading", "without changing the drawing"), ("source-reading", "control: the obvious readings")]),
@@ -151,7 +151,7 @@ FEATURES = [
      [("missing-plugin", "Adobe's own dialog edits the effect with the plugin absent"), ("missing-plugin", "the plugin reads exactly what Adobe's dialog wrote")]),
 ]
 
-ART = ["path", "compound path", "group", "clipping group", "point text", "area text", "symbol instance", "embedded raster"]
+ART = ["path", "compound path", "group", "clipping group", "point text", "area text", "symbol instance", "embedded raster", "linked image"]
 
 
 def load():

@@ -43,7 +43,19 @@ $fixtures = [ordered]@{
     'area text'      = 'areaText'
     'symbol instance'= 'symbolInstance'
     'embedded raster'= 'raster'
+    'linked image'   = 'linked'
 }
+
+# What the linked image links to: a plain picture.
+Add-Type -AssemblyName System.Drawing
+$pictures = Join-Path ([IO.Path]::GetTempPath()) 'fdp-probes'
+$null = New-Item -ItemType Directory -Force -Path $pictures
+$bmp = New-Object Drawing.Bitmap 200, 150
+$g = [Drawing.Graphics]::FromImage($bmp)
+$g.Clear([Drawing.Color]::Firebrick)
+$g.Dispose()
+$bmp.Save((Join-Path $pictures 'linked.png'), [Drawing.Imaging.ImageFormat]::Png)
+$bmp.Dispose()
 
 Start-ProbeResults -Probe 'support'
 Say ('FreeDistort+ -- art types, {0}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm'))
@@ -67,9 +79,9 @@ foreach ($kind in $fixtures.Keys) {
     Row $kind 'input bounds' 'Adobe answers' ("from {0}: {1}; geometric bounds {2}" -f (Field $bounds 'from'), (Field $bounds 'input bounds'), (Field $bounds 'geometric bounds')) $(if ((Field $bounds 'from') -eq 'Adobe') { 'PASS' } else { 'MEASURED' })
 
     $status = Send-AiMessage 'editor refresh' 'measure'
-    if ($typeBefore -eq 'RasterItem') {
-        # Adobe's effect leaves an embedded image unchanged; the editor should say so rather than offer handles.
-        $declined = (Field $status 'target') -eq 'none' -and (Field $status 'why') -match 'raster'
+    if (@('RasterItem', 'PlacedItem') -contains $typeBefore) {
+        # Adobe's effect leaves an image unchanged, embedded or linked; the editor should say so rather than offer handles.
+        $declined = (Field $status 'target') -eq 'none' -and (Field $status 'why') -match 'raster|linked'
         Row $kind 'the editor declines art Adobe''s effect does not change' 'no target, reason given' (Field $status 'why') $(if ($declined) { 'PASS' } else { 'FAIL' })
         Send-AiMessage 'fd write' '0|0,100,100,0|0,100,160,120,0,0,100,0' | Out-Null
         $afterWrite = Invoke-Fdp 'app.redraw(); FDP.bounds("fx");'

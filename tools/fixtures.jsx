@@ -297,6 +297,15 @@ var FDP = (function () {
         return name;
     };
 
+    /** A linked image: probe-support.ps1 writes the file it links to. */
+    api.linked = function (name) {
+        var p = api.doc().placedItems.add();
+        p.file = new File(Folder.temp.fsName + '/fdp-probes/linked.png');
+        p.position = [120, 380];
+        api.register(name, p);
+        return name;
+    };
+
     // ---- measurement ------------------------------------------------------
 
     /** Every anchor of the named object's appearance, expanded, tagged by
