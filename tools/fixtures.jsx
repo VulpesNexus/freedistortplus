@@ -1,6 +1,6 @@
 //  fixtures.jsx -- the artwork and measurements every probe shares.
 //
-//  Sent once per Illustrator session by Install-FdpFixtures (tools/ai.ps1);
+//  Sent at the start of every probe by Initialize-AiSession (tools/ai.ps1);
 //  Illustrator keeps a DoJavaScript call's globals for the next one, so the
 //  probes afterwards make short calls into FDP.*.
 //

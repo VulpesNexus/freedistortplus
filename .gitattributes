@@ -7,7 +7,7 @@
 # here means a checkout is the same on every machine and a diff shows only what
 # somebody actually edited.
 #
-# Git detects the two screenshots as binary on its own; naming them is so that
+# Git detects the screenshots as binary on its own; naming the type is so that
 # a later addition to docs/evidence cannot be mangled by a rule meant for text.
 * text=auto eol=lf
 *.png binary

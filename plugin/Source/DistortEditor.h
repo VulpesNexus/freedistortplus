@@ -240,9 +240,10 @@ private:
         as its (u, t) in that quad, by inverse bilinear. Free Distort maps each
         point independently by the bilinear map (section B of the
         investigation), so the same (u, t) through the quad under the pointer
-        is exactly where Adobe will put that point on release. Only when Free
-        Distort is the last post-effect, so that the styled result is its
-        output, and only for quads the inverse can be solved on. */
+        is exactly where Adobe will put that point on release. Only when its
+        result is the whole appearance (fd::OutputIsWholeResult), so that the
+        styled result is its output, and only for quads the inverse can be
+        solved on. */
     struct PreviewContour
     {
         bool closed = false;

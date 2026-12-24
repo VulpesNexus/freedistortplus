@@ -228,9 +228,9 @@ ASErr DistortEditor::Startup(SPPluginRef self)
     data.sameGroupAs = kNoTool;
     data.sameToolsetAs = kNoTool;
 
-    // Illustrator suspends live effects while a tool drags, by default, so
-    // the artwork would not change until the mouse came up. The preview is
-    // the whole point of dragging on the canvas, so this tool opts out.
+    // Illustrator suspends live effects while a tool drags, by default. This
+    // tool opts out, though Illustrator still does not repaint the document
+    // until the mouse comes up (see PreviewContour).
     const ai::int32 options = kToolWantsToTrackCursorOption | kToolDoesntWantArtStyleExecutionSuspender;
     ASErr err = sAITool->AddTool(self, kFDPToolName, data, options, &fTool);
     if (err) return err;

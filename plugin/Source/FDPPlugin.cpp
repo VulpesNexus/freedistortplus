@@ -147,10 +147,10 @@ ASErr FDPPlugin::StartupPlugin(SPInterfaceMessage* message)
 
 ASErr FDPPlugin::PostStartupPlugin()
 {
-    // Where the command lives is being measured, not settled: Adobe's own
-    // Effect > Distort & Transform submenu first, which exists only once every
-    // plugin has loaded, and Object > Transform if that group cannot be found.
-    // The bridge's "menu" selector reports which one took.
+    // Where the command goes: Adobe's own Effect > Distort & Transform submenu
+    // first, which exists only once every plugin has loaded, and Object >
+    // Transform if that group cannot be found. The bridge's "menu" selector
+    // reports which one took.
     AIPlatformAddMenuItemDataUS data;
     data.itemText = ai::UnicodeString(kFDPMenuTitle);
     const char* const groups[] = { "Live Vector &Distort && Transform", kArrangeTransformMenuGroup };
