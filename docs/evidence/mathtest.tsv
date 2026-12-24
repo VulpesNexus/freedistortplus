@@ -1,5 +1,5 @@
 probe	group	case	expected	observed	status
-mathtest	arithmetic	QuadMath.h against host samples and editing invariants	every check passes	34 checks, 0 failed	PASS
+mathtest	arithmetic	QuadMath.h against host samples and editing invariants	every check passes	35 checks, 0 failed	PASS
 mathtest	check	the model reproduces the host: grid, source = bounds	passes	30 points, worst deviation 4.71e-10 pt	PASS
 mathtest	check	the model reproduces the host: curves and handles, source != bounds	passes	15 points, worst deviation 6.51e-10 pt	PASS
 mathtest	check	control: ignoring the input bounds does not fit the host	passes	pass	PASS
@@ -16,6 +16,7 @@ mathtest	check	renormalization matches Adobe's own re-commit after a 150% scale	
 mathtest	check	renormalization round-trips	passes	pass	PASS
 mathtest	check	inverse bilinear solves every mildly distorted quad	passes	pass	PASS
 mathtest	check	inverse bilinear recovers (u, t)	passes	pass	PASS
+mathtest	check	inverse bilinear solves a small quad far from the origin	passes	pass	PASS
 mathtest	check	every mode returns exactly to the start	passes	pass	PASS
 mathtest	check	free distortion moves only the dragged corner	passes	pass	PASS
 mathtest	check	the axis lock moves one number of one corner, along the drag's larger component	passes	pass	PASS

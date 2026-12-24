@@ -27,6 +27,7 @@ PASS  renormalization matches Adobe's own re-commit after a 150% scale
 PASS  renormalization round-trips
 PASS  inverse bilinear solves every mildly distorted quad
 PASS  inverse bilinear recovers (u, t)
+PASS  inverse bilinear solves a small quad far from the origin
 PASS  every mode returns exactly to the start
 PASS  free distortion moves only the dragged corner
 PASS  the axis lock moves one number of one corner, along the drag's larger component
@@ -46,4 +47,4 @@ PASS  a sheared rectangle is a parallelogram
 PASS  a trapezoid is not a parallelogram
 PASS  corner neighbors follow Adobe's numbering
 
-34 checks, 0 failed
+35 checks, 0 failed

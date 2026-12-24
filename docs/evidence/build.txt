@@ -1,15 +1,15 @@
-FreeDistort+ -- the built artifact, 2026-09-17 20:06
+FreeDistort+ -- the built artifact, 2026-12-24 20:05
 Toolchain: MSVC 14.44.35207; Adobe Illustrator 2026 SDK
-Commit:    f136c464a2fec9d31a6968d83853d853235aae83
+Commit:    e38bc4a3c14711bbcb7ac120c7a8afb7c76b5279
 [PASS] Debug builds with no warnings and no errors: 0 warnings, 0 errors
 [PASS] Release builds with no warnings and no errors: 0 warnings, 0 errors
-[PASS] the Release build produced a plugin: build\Release\FreeDistortPlus.aip
-File version: 0.2.0; product FreeDistort+; company VulpesNexus
-Size:         279552 bytes
-SHA-256:      5899E1F9123C82DEB7C0BF6AD0482435C94B2A9DD01D11E278AA27423F0FBEC3
+[PASS] the Release build produced a plugin: build\2026\Release\FreeDistortPlus.aip
+File version: 0.2.1; product FreeDistort+; company VulpesNexus
+Size:         282112 bytes
+SHA-256:      0E5B9BFDED0E9EFDA878C36629673C7C324EAC47BBDB196FE734DBC532290A40
 [PASS] the binary does not claim Adobe as its publisher: CompanyName is VulpesNexus
 [PASS] the binary names its own product: ProductName is FreeDistort+
-[PASS] the binary carries a release version, with no development suffix: FileVersion is 0.2.0
+[PASS] the binary carries a release version, with no development suffix: FileVersion is 0.2.1
 [PASS] Release links the retail C runtime, not the debug one: links MSVCP140.DLL, VCRUNTIME140.DLL
 [PASS] no path from the build machine is embedded: none found
 [PASS] the symbol reference is a bare file name: symbol references: FreeDistortPlus.pdb
@@ -19,4 +19,4 @@ SHA-256:      5899E1F9123C82DEB7C0BF6AD0482435C94B2A9DD01D11E278AA27423F0FBEC3
 Depends on: COMCTL32.dll, USER32.dll, GDI32.dll, KERNEL32.dll, SHELL32.dll, MSVCP140.dll, SHLWAPI.dll, VCRUNTIME140.dll, VCRUNTIME140_1.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-time-l1-1-0.dll
 [PASS] nothing is linked but Windows and the C runtime: no SDK, developer, or test-harness DLL is named
 [PASS] the C runtime it needs is one Illustrator already needs: Illustrator.exe names the same MSVCP140.dll, VCRUNTIME140.dll, VCRUNTIME140_1.dll
-[PASS] the working tree was clean when it was built: 0 uncommitted change(s)
+[PASS] the working tree was clean when it was built: 0 uncommitted changes
