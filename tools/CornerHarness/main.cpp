@@ -94,14 +94,23 @@ CornerDialogState StartState()
 struct Step { int kind; int id; std::wstring text; };   // kinds below
 // kAltDown and kAltUp post the key to the dialog's queue, where its own
 // message loop sees it; kYield lets that loop run before the next step;
-// kReadText records a control's text for a check after the dialog closes.
-enum { kSetText, kCommitField, kClick, kKeyUp, kKeyDown, kEnterIn, kAltDown, kAltUp, kYield, kReadText };
+// kReadText records a control's text for a check after the dialog closes;
+// kScale tells the dialog, as Windows does, that it now sits on a monitor with
+// `id` times the scale it opened at; kReadPlaces records where every control
+// is, and how large its text.
+enum { kSetText, kCommitField, kClick, kKeyUp, kKeyDown, kEnterIn, kAltDown, kAltUp, kYield, kReadText, kScale, kReadPlaces };
+
+struct Place { int numbers[5]; };   // left, top, width, height, text height
+typedef std::vector<Place> Places;
 
 struct Script
 {
     std::vector<Step> steps;
     size_t next = 0;
     std::vector<std::wstring> read;
+    std::vector<Places> places;
+    UINT dpi = 0;                // at which the dialog opened, once kScale has run
+    RECT outer = { 0, 0, 0, 0 };
     HWND dialog = nullptr;
 };
 
@@ -117,6 +126,35 @@ HWND FindDialog()
         return TRUE;
     }, reinterpret_cast<LPARAM>(&found));
     return found;
+}
+
+Places PlacesOf(HWND dlg)
+{
+    Places places;
+    EnumChildWindows(dlg, [](HWND child, LPARAM out) -> BOOL {
+        RECT rc;
+        GetWindowRect(child, &rc);
+        MapWindowPoints(nullptr, GetParent(child), reinterpret_cast<POINT*>(&rc), 2);
+        LOGFONTW font;
+        ZeroMemory(&font, sizeof(font));
+        const HFONT held = reinterpret_cast<HFONT>(SendMessageW(child, WM_GETFONT, 0, 0));
+        if (held != nullptr) GetObjectW(held, sizeof(font), &font);
+        const Place p = { { static_cast<int>(rc.left), static_cast<int>(rc.top), static_cast<int>(rc.right - rc.left),
+                            static_cast<int>(rc.bottom - rc.top), static_cast<int>(font.lfHeight) } };
+        reinterpret_cast<Places*>(out)->push_back(p);
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(&places));
+    return places;
+}
+
+/* Whether every number of `to` is `times` that of `from`, within `slack`. */
+bool Scaled(const Places& from, const Places& to, int times, int slack)
+{
+    if (from.empty() || from.size() != to.size()) return false;
+    for (size_t i = 0; i < from.size(); ++i)
+        for (int k = 0; k < 5; ++k)
+            if (std::abs(to[i].numbers[k] - from[i].numbers[k] * times) > slack) return false;
+    return true;
 }
 
 /* Runs on a timer inside the dialog's own message loop, so every message is
@@ -147,6 +185,21 @@ void CALLBACK RunScript(HWND, UINT, UINT_PTR timer, DWORD)
                 gScript.read.push_back(text);
                 break;
             }
+            case kReadPlaces: gScript.places.push_back(PlacesOf(dlg)); break;
+            case kScale:
+            {
+                if (gScript.dpi == 0)
+                {
+                    gScript.dpi = GetDpiForWindow(dlg);
+                    GetWindowRect(dlg, &gScript.outer);
+                }
+                const UINT dpi = gScript.dpi * static_cast<UINT>(s.id);
+                RECT to = gScript.outer;
+                to.right = to.left + (to.right - to.left) * s.id;
+                to.bottom = to.top + (to.bottom - to.top) * s.id;
+                SendMessageW(dlg, WM_DPICHANGED, MAKEWPARAM(dpi, dpi), reinterpret_cast<LPARAM>(&to));
+                break;
+            }
             case kYield:
                 SetTimer(nullptr, 0, 100, RunScript);
                 return;
@@ -159,6 +212,8 @@ bool Run(FakeHost& host, CornerDialogState& state, const std::vector<Step>& step
     gScript.steps = steps;
     gScript.next = 0;
     gScript.read.clear();
+    gScript.places.clear();
+    gScript.dpi = 0;
     SetTimer(nullptr, 0, 150, RunScript);
     return RunCornerDialog(host, state);
 }
@@ -326,6 +381,21 @@ int RunTests(const wchar_t* path)
         const bool ok = Run(host, s, { { kClick, kPreview, L"" }, { kSetText, kEdit + 0, L"50" }, { kCommitField, kEdit + 0, L"" }, { kClick, kPreview, L"" }, { kClick, IDOK, L"" } });
         fdmath::Quad want = s.start; want.c[0].h = 60.0;
         Check(ok && Same(s.result, want) && s.preview, "with the preview off, a field still counts; turning it back on previews it", Describe(s.result) + ", " + std::to_string(host.previews) + " previews");
+    }
+
+    {
+        // A field typed into, then the dialog on a monitor with twice the
+        // scale, then back on the first one.
+        FakeHost host; CornerDialogState s = StartState();
+        const bool ok = Run(host, s, { { kSetText, kEdit + 0, L"100 pt" }, { kReadPlaces, 0, L"" }, { kScale, 2, L"" }, { kReadPlaces, 0, L"" },
+                                       { kScale, 1, L"" }, { kReadPlaces, 0, L"" }, { kClick, IDOK, L"" } });
+        fdmath::Quad want = s.start; want.c[0].h = 110.0;
+        const bool read = gScript.places.size() == 3;
+        Check(read && Scaled(gScript.places[0], gScript.places[1], 2, 1), "on a monitor with twice the scale, every control and its text are twice as large and in the same places",
+              read ? std::to_string(gScript.places[1].size()) + " controls" : "no places read");
+        Check(read && Scaled(gScript.places[0], gScript.places[2], 1, 0), "...and back on the first monitor, all of them are as they were",
+              read ? std::to_string(gScript.places[2].size()) + " controls" : "no places read");
+        Check(ok && Same(s.result, want), "...and what was typed before the move still counts", Describe(s.result));
     }
 
     std::fprintf(gOut, "%d failed\n", gFailures);

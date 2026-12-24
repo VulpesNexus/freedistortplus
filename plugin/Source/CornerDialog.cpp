@@ -28,6 +28,7 @@
 #include <commctrl.h>
 #include <iterator>
 #include <string>
+#include <vector>
 
 #pragma comment(lib, "comctl32.lib")
 
@@ -67,6 +68,10 @@ namespace
     const int kLinkWidth = 96;
     const int kClientHeight = kButtonsTop + kButtonHeight + kMargin;
 
+    /** A control and its box in the layout above, which it is laid out from
+        again when the dialog's scale changes. */
+    struct Placed { HWND hwnd; int x, y, w, h; };
+
     struct DialogData
     {
         CornerDialogHost* host = nullptr;
@@ -77,6 +82,7 @@ namespace
         std::wstring shown[8];
         HWND edits[8] = {};
         HWND axisLabels[8] = {};
+        std::vector<Placed> placed;
         bool committed = false;
         bool finished = false;
         bool updating = false;
@@ -348,6 +354,30 @@ namespace
         return dpi >= 48 ? dpi : 96;
     }
 
+    /** The window rectangle that leaves the dialog's client area inside its
+        frame. The frame's own thickness depends on the scale, and the plain
+        call answers for the system's scale rather than this monitor's, so the
+        one that takes a scale is used when the running system has it. */
+    RECT FrameFor(int dpi)
+    {
+        typedef BOOL (WINAPI *AdjustForDpiProc)(LPRECT, DWORD, BOOL, DWORD, UINT);
+
+        const DWORD style = WS_CAPTION | WS_SYSMENU;
+        const RECT client = { 0, 0, Px(kClientWidth, dpi), Px(kClientHeight, dpi) };
+        const HMODULE user32 = GetModuleHandleW(L"user32.dll");
+        if (user32 != nullptr)
+        {
+            const AdjustForDpiProc forDpi = reinterpret_cast<AdjustForDpiProc>(
+                reinterpret_cast<void*>(GetProcAddress(user32, "AdjustWindowRectExForDpi")));
+            RECT rc = client;
+            if (forDpi != nullptr && forDpi(&rc, style, FALSE, WS_EX_DLGMODALFRAME, static_cast<UINT>(dpi)))
+                return rc;
+        }
+        RECT rc = client;
+        AdjustWindowRectEx(&rc, style, FALSE, WS_EX_DLGMODALFRAME);
+        return rc;
+    }
+
     /** Illustrator's own interface typeface, Adobe Clean UX, at the size its
         dialogs use: 13 pixels at 96 dots per inch, whose capitals are as tall
         as the text of Adobe's Free Distort dialog. The system's message font
@@ -552,11 +582,46 @@ namespace
     }
 
     HWND Make(HWND parent, HINSTANCE inst, const wchar_t* cls, const wchar_t* text, DWORD style,
-              int x, int y, int w, int h, int id, int dpi)
+              int x, int y, int w, int h, int id, DialogData* dd)
     {
-        return CreateWindowExW(0, cls, text, WS_CHILD | WS_VISIBLE | style,
-                               Px(x, dpi), Px(y, dpi), Px(w, dpi), Px(h, dpi), parent,
-                               id ? ControlId(id) : nullptr, inst, nullptr);
+        const int dpi = dd->dpi;
+        const HWND made = CreateWindowExW(0, cls, text, WS_CHILD | WS_VISIBLE | style,
+                                          Px(x, dpi), Px(y, dpi), Px(w, dpi), Px(h, dpi), parent,
+                                          id ? ControlId(id) : nullptr, inst, nullptr);
+        if (made != nullptr) dd->placed.push_back({ made, x, y, w, h });
+        return made;
+    }
+
+    /** Lays the open dialog out again at another scale: the window into the
+        rectangle Windows suggests, every control into its box, and the text in
+        a font of the new size. Everything else is drawn from dd->dpi. */
+    void Rescale(HWND hwnd, DialogData* dd, int dpi, const RECT& to)
+    {
+        dd->dpi = dpi;
+        SetWindowPos(hwnd, nullptr, to.left, to.top, to.right - to.left, to.bottom - to.top,
+                     SWP_NOZORDER | SWP_NOACTIVATE);
+
+        // The controls hold the old font until they are given the new one, so
+        // it is deleted last, and kept if there is no new one.
+        const HFONT old = dd->font;
+        const HFONT font = MakeUiFont(dpi);
+        for (const Placed& p : dd->placed)
+        {
+            SetWindowPos(p.hwnd, nullptr, Px(p.x, dpi), Px(p.y, dpi), Px(p.w, dpi), Px(p.h, dpi),
+                         SWP_NOZORDER | SWP_NOACTIVATE);
+            if (font != nullptr) SendMessageW(p.hwnd, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
+        }
+        if (dd->tooltip != nullptr)
+        {
+            SendMessageW(dd->tooltip, TTM_SETMAXTIPWIDTH, 0, Px(320, dpi));
+            if (font != nullptr) SendMessageW(dd->tooltip, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
+        }
+        if (font != nullptr)
+        {
+            dd->font = font;
+            if (old != nullptr) DeleteObject(old);
+        }
+        RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
     }
 
     LRESULT CALLBACK DialogProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
@@ -582,37 +647,37 @@ namespace
                 {
                     const int x = kMargin + (corner % 2) * (kBlockWidth + kBlockGap);
                     const int y = kMargin + (corner / 2) * kRowHeight;
-                    Make(hwnd, inst, L"STATIC", kCornerNames[corner], SS_LEFT, x, y, kBlockWidth, 18, 0, dpi);
+                    Make(hwnd, inst, L"STATIC", kCornerNames[corner], SS_LEFT, x, y, kBlockWidth, 18, 0, dd);
                     for (int axis = 0; axis < 2; ++axis)
                     {
                         const int k = corner * 2 + axis;
                         const int ax = x + axis * (kAxisLabelWidth + kEditWidth + kAxisGap);
                         dd->axisLabels[k] = Make(hwnd, inst, L"STATIC", L"", SS_LEFT | SS_CENTERIMAGE,
-                                                 ax, y + 22, kAxisLabelWidth, kEditHeight, kIdAxisLabelBase + k, dpi);
+                                                 ax, y + 22, kAxisLabelWidth, kEditHeight, kIdAxisLabelBase + k, dd);
                         dd->edits[k] = Make(hwnd, inst, L"EDIT", L"", WS_TABSTOP | ES_RIGHT | ES_AUTOHSCROLL,
-                                            ax + kAxisLabelWidth, y + 22, kEditWidth, kEditHeight, kIdEditBase + k, dpi);
+                                            ax + kAxisLabelWidth, y + 22, kEditWidth, kEditHeight, kIdEditBase + k, dd);
                     }
                 }
                 Make(hwnd, inst, L"BUTTON", L"Position", WS_TABSTOP | BS_OWNERDRAW,
-                     kMargin, kModeTop, 96, 22, kIdPosition, dpi);
+                     kMargin, kModeTop, 96, 22, kIdPosition, dd);
                 Make(hwnd, inst, L"BUTTON", L"Offset from the undistorted corner", WS_TABSTOP | BS_OWNERDRAW,
-                     kMargin + 104, kModeTop, 260, 22, kIdOffset, dpi);
+                     kMargin + 104, kModeTop, 260, 22, kIdOffset, dd);
                 Make(hwnd, inst, L"BUTTON", L"Preview", WS_TABSTOP | BS_OWNERDRAW,
-                     kMargin, kButtonsTop, 96, kButtonHeight, kIdPreview, dpi);
+                     kMargin, kButtonsTop, 96, kButtonHeight, kIdPreview, dd);
                 const int right = kClientWidth - kMargin;
                 // With the mode buttons, because it changes what a typed value
                 // does, and labeled, because a chain alone among eight fields
                 // read as belonging to whichever label it sat next to.
                 Make(hwnd, inst, L"BUTTON", L"Link edges", WS_TABSTOP | BS_OWNERDRAW,
-                     right - kLinkWidth, kModeTop, kLinkWidth, 22, kIdLink, dpi);
+                     right - kLinkWidth, kModeTop, kLinkWidth, 22, kIdLink, dd);
                 dd->linkIcon = hostlook::Icon(L"S_LINK_MD_N_AT_2X");
                 dd->unlinkIcon = hostlook::Icon(L"S_UNLINK_MD_N_AT_2X");
                 Make(hwnd, inst, L"BUTTON", L"Undo", WS_TABSTOP | BS_OWNERDRAW,
-                     right - kButtonWidth * 3 - kButtonGap * 2, kButtonsTop, kButtonWidth, kButtonHeight, kIdUndo, dpi);
+                     right - kButtonWidth * 3 - kButtonGap * 2, kButtonsTop, kButtonWidth, kButtonHeight, kIdUndo, dd);
                 Make(hwnd, inst, L"BUTTON", L"Cancel", WS_TABSTOP | BS_OWNERDRAW,
-                     right - kButtonWidth * 2 - kButtonGap, kButtonsTop, kButtonWidth, kButtonHeight, IDCANCEL, dpi);
+                     right - kButtonWidth * 2 - kButtonGap, kButtonsTop, kButtonWidth, kButtonHeight, IDCANCEL, dd);
                 Make(hwnd, inst, L"BUTTON", L"OK", WS_TABSTOP | BS_OWNERDRAW,
-                     right - kButtonWidth, kButtonsTop, kButtonWidth, kButtonHeight, IDOK, dpi);
+                     right - kButtonWidth, kButtonsTop, kButtonWidth, kButtonHeight, IDOK, dd);
 
                 dd->font = MakeUiFont(dpi);
                 if (dd->font != nullptr)
@@ -653,6 +718,14 @@ namespace
                 ShowAll(dd);
                 return 0;
             }
+
+            case WM_DPICHANGED:
+                // The dialog was dragged to a monitor with another scale, or
+                // the scale was changed under it. Illustrator is aware of the
+                // scale per monitor, so Windows does not stretch its windows.
+                if (dd == nullptr) break;
+                Rescale(hwnd, dd, HIWORD(wp), *reinterpret_cast<const RECT*>(lp));
+                return 0;
 
             case WM_ERASEBKGND:
                 if (dd != nullptr && dd->backBrush != nullptr)
@@ -852,9 +925,7 @@ bool RunCornerDialog(CornerDialogHost& host, CornerDialogState& state)
     dd.previewed = state.start;
     dd.previewShowsCurrent = true;
 
-    const int dpi = DpiOf(parent);
-    RECT rc = { 0, 0, Px(kClientWidth, dpi), Px(kClientHeight, dpi) };
-    AdjustWindowRectEx(&rc, WS_CAPTION | WS_SYSMENU, FALSE, WS_EX_DLGMODALFRAME);
+    const RECT rc = FrameFor(DpiOf(parent));
     const POINT origin = DialogPlacement::Origin(parent, rc.right - rc.left, rc.bottom - rc.top);
 
     const DWORD exStyle = WS_EX_DLGMODALFRAME | WS_EX_CONTROLPARENT | (state.activate ? 0 : WS_EX_NOACTIVATE);
