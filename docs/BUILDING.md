@@ -23,10 +23,11 @@ The build writes *build\Release\FreeDistortPlus.aip*.
 
 ## Installing what you built
 
-The plugin goes in Illustrator's Additional Plug-ins Folder, the one per-generation folder every plugin shares: *%LOCALAPPDATA%\Adobe Illustrator Plug-ins\30* for Illustrator 2026. Point *Edit > Preferences > Plug-ins & Scratch Disks > Additional Plug-ins Folder* at it once. Then, with Illustrator closed:
+The plugin goes in Illustrator's Additional Plug-ins Folder, the one per-generation folder every plugin shares: *%LOCALAPPDATA%\Adobe Illustrator Plug-ins\30* for Illustrator 2026, *%LOCALAPPDATA%\Adobe Illustrator Plug-ins\31* for Illustrator 2027 (`-Year 2027`). Point *Edit > Preferences > Plug-ins & Scratch Disks > Additional Plug-ins Folder* at it once. Then, with Illustrator closed:
 
 ```powershell
 .\tools\install.ps1              # copy FreeDistortPlus.aip into that folder
+.\tools\install.ps1 -Year 2027   # the same, for Illustrator 2027
 .\tools\install.ps1 -Uninstall   # take it out again
 ```
 
@@ -77,23 +78,26 @@ Each writes its raw output under *docs/evidence/*, through `Hide-Personal` in *t
 
 All of them, in order, with the solvers and the matrix at the end and a count of results per probe: `.\tools\run-detached.ps1 -Probe run-suite.ps1` (an hour or more).
 
-Three probes restart Illustrator, and are run as detached processes so that nothing killing the calling shell can leave Illustrator without its plugins:
+Four probes restart Illustrator, and are run as detached processes so that nothing killing the calling shell can leave Illustrator without its plugins:
 
 ```powershell
 .\tools\run-detached.ps1 -Probe probe-missing-plugin.ps1 -Arguments '-Phase all'   # the document without the plugin, and back
 .\tools\run-detached.ps1 -Probe probe-churn.ps1                                    # document churn with and without the editor active
 .\tools\run-detached.ps1 -Probe probe-crash-host.ps1 -Arguments '-Rounds 2 -Arms installed,removed,bare'   # the crashing document work, no plugin call
+.\tools\run-detached.ps1 -Probe probe-crash-sequence.ps1                           # the copy, PDF, close, and reopen sequence, one fresh Illustrator per run
 ```
+
+Move the crash-sequence files to *docs/evidence/history/* afterward; their failed rows would stop *make-release.ps1*.
 
 *probe-crash-host.ps1* takes plugins out of the Additional Plug-ins Folder for its *removed* and *bare* arms, every *.aip* for *bare*, and puts them all back when it ends, however it ends. Nobody else should be using Illustrator while it runs: Illustrator 30.7.0 crashes in about half its trials whatever is installed (section M of the investigation).
 
-*probe-missing-plugin.ps1* takes *FreeDistortPlus.aip*, and only that file, out of the Additional Plug-ins Folder and puts it back. While it opens the document without the plugin, *tools/watch-alerts.ps1* watches from a second process for any alert Illustrator raises, captures it, and dismisses it; the expected number is zero. Opening Adobe's dialog with this plugin absent needs another plugin's bridge, and uses LiveShear's when it is installed.
+*probe-missing-plugin.ps1* takes *FreeDistortPlus.aip*, and only that file, out of the Additional Plug-ins Folder and puts it back from *build\Release*, however it ends. While it opens the document without the plugin, *tools/watch-alerts.ps1* watches from a second process for any alert Illustrator raises, captures it, and dismisses it; the expected number is zero. Opening Adobe's dialog with this plugin absent needs another plugin's bridge, and uses LiveShear's when it is installed.
 
 `.\tools\capture-view.ps1 -Path <png>` captures Illustrator's document view with `PrintWindow`, without bringing Illustrator forward or touching the mouse or keyboard. `.\tools\canvas-driver.ps1` posts a mouse gesture to the document view; it is kept to show that Illustrator's tools do not receive posted input, and the editor's status line `tool messages` counts what does arrive.
 
 After changing the plugin, `.\tools\redeploy.ps1` builds, quits Illustrator (closing every document without saving), installs, and starts it again.
 
-Probe scripts share *tools/fixtures.jsx*, and work only in their own document, *fdp-probe.ai* in the temp folder. Two Illustrator scripting behaviors shape them, and both cost a run before they were understood:
+Probe scripts share *tools/fixtures.jsx*, and work only in their own documents, *fdp-probe.ai* and *fdp-probe-mm.ai* in the temp folder. Two Illustrator scripting behaviors shape them, and both cost a run before they were understood:
 
 - **A document made active in one call is not yet the current document to a plugin in that call.** Session setup activates the probe document in a call of its own.
 - **After page items are removed in a call, items added later in that call are missing from every collection** (`pageItems`, `pathItems`, `getByName`) until the next call. Fixtures register what they create, and `FDP.named` falls back to that registry.
@@ -121,12 +125,13 @@ The plugin answers `app.sendScriptMessage("FreeDistortPlus", selector, arguments
 | `interaction` | | whether Illustrator may show alerts now |
 | `editor open`, `editor status`, `editor refresh`, `editor handles` | `measure` for refresh | the editor's own state |
 | `editor command`, `editor double-click` | | what the menu command and a double-click on the tool run, explanations included |
-| `editor drag` | `corner\|mode\|cancelAt\|h,v;h,v;...` | run a drag through the editor's drag code; mode is `free`, `axis`, `symmetric`, or `converging` |
+| `editor drag` | `corner\|mode\|cancelAt\|h,v;h,v;...` | run a drag through the editor's drag code; mode is `free`, `axis`, `symmetric`, or `converging`, with `+snap` appended to send the points through snapping as a mouse drag does |
 | `editor preview open`, `editor preview points`, `editor preview close` | `corner\|mode\|h,v`, none, none | leave a drag open, read the outline it draws, then release it |
 | `editor reset` | | zero the editor's tool-message counters |
 | `editor numeric` | `corner\|activate` | open the corners dialog; `0` for activate keeps it from taking the foreground |
 | `editor dialog settings` | `offsets=0\|1,preview=0\|1,linked=0\|1`, any of them | set what the corners dialog remembers, and answer what it was; the probes that open the dialog start from positions, preview on, and unlinked, and put a person's settings back |
 | `editor corner` | `corner` | select a corner as a click on its handle does; `-1` for none |
+| `snap info` | `h,v`, or none | whether Smart Guides answer for the null view and the first view, and what Illustrator's snapping does with a point |
 | `units format`, `units parse` | points, text | how the dialog shows a length, and how it takes a field |
 | `coords` | `h,v` | a point on Illustrator's ruler, and back |
 | `pref` | name | an application preference read as real, integer, and Boolean |

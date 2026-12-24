@@ -11,6 +11,7 @@
 
 .EXAMPLE
     .\tools\install.ps1
+    .\tools\install.ps1 -Year 2027
     .\tools\install.ps1 -Uninstall
 #>
 [CmdletBinding()]
@@ -18,6 +19,9 @@ param(
     [ValidateSet('Release', 'Debug')]
     [string] $Configuration = 'Release',
     [string] $PluginFolder,
+    # Which Illustrator, when -PluginFolder is not given. The same build loads in both.
+    [ValidateSet(2026, 2027)]
+    [int] $Year = 2026,
     [switch] $Uninstall
 )
 
@@ -28,7 +32,7 @@ if (Get-Process Illustrator -ErrorAction SilentlyContinue) {
     throw 'Quit Illustrator first: it holds loaded plugins open and reads the folder only at startup.'
 }
 
-if (-not $PluginFolder) { $PluginFolder = Get-AiAdditionalPluginFolder }
+if (-not $PluginFolder) { $PluginFolder = Get-AiAdditionalPluginFolder -Generation ($Year - 1996) }
 if (-not $PluginFolder) {
     throw "Illustrator's Additional Plug-ins Folder is not set. Set it once under Edit > Preferences > Plug-ins & Scratch Disks, or pass -PluginFolder."
 }
