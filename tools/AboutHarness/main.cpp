@@ -186,7 +186,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR cmdLine, int)
     if (cmdLine != nullptr && wcsstr(cmdLine, L"/exit") != nullptr)
         autoCloseMs = _wtoi(wcsstr(cmdLine, L"/exit") + 5);
 
-    /* /dark shows it in Illustrator's darkest interface colours rather than the
+    /* /dark shows it in Illustrator's darkest interface colors rather than the
        system's. The plugin reads the real numbers from the host; these are the
        ones Illustrator 30.7 reported at its darkest setting, hard-coded here so
        the dialog can be looked at in that theme without a copy of Illustrator
