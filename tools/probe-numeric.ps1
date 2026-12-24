@@ -185,6 +185,15 @@ $want = @(28.3464566929134, 330, (340 + 2.83464566929134), 330, 90, 100, 340, 10
 Check 'units' "...so in the corners dialog '10' puts the top-left corner 10 mm from the ruler origin, and the up arrow steps 1 mm" '(28.346,330 342.835,330 90,100 340,100)' ("{0}; field showed {1}" -f (Dst), $s.Observed) (QuadNear (Dst) $want)
 Invoke-Fdp 'FDP.useMillimeters(false);' | Out-Null
 
+# A document on a large canvas shows every length multiplied by its scale, and
+# what is typed there is a shown length.
+Invoke-Fdp 'FDP.useLargeCanvas(true);' | Out-Null
+$scale = [double]::Parse((Invoke-Fdp 'String(FDP.doc().scaleFactor);'), $inv)
+$shown = Field (Send-AiMessage 'units format' '100') 'formatted'
+$points = Field (Send-AiMessage 'units parse' $shown) 'points'
+Check 'units' 'on a large canvas, a field retyped as it is shown keeps its value' '100 pt' ("shown as {0} at scale {1}, taken as {2} pt" -f $shown, (Format-AiNumber $scale), $points) ($scale -gt 1 -and $points -and [math]::Abs([double]::Parse($points, $inv) - 100) -lt 0.01)
+Invoke-Fdp 'FDP.useLargeCanvas(false);' | Out-Null
+
 Invoke-Fdp "FDP.clear(); FDP.pentagon('pent'); FDP.selectOnly('pent');" | Out-Null
 $ruler = Send-AiMessage 'coords' '90,330'
 $scripted = Invoke-AiScript '(function(){ var o = app.activeDocument.pageItems.getByName("pent"); app.coordinateSystem = CoordinateSystem.ARTBOARDCOORDINATESYSTEM; var g = o.geometricBounds; app.coordinateSystem = CoordinateSystem.DOCUMENTCOORDINATESYSTEM; return g[0] + "," + (-g[1]); })();'

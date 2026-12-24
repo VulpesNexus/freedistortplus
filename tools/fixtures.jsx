@@ -21,6 +21,7 @@ var FDP = (function () {
 
     api.DOC_NAME = 'fdp-probe.ai';
     api.MM_DOC_NAME = 'fdp-probe-mm.ai';
+    api.LARGE_DOC_NAME = 'fdp-probe-large.ai';
 
     /** A probe document by name: activated if it is already open, created
         and saved under the temp folder otherwise. Its ruler units are set when
@@ -28,7 +29,7 @@ var FDP = (function () {
         the machine's preferences say, and a field's bare number is read in
         them. Documents are never closed by the fixtures: closing one and
         activating another from a script is where Illustrator 30.7 crashes. */
-    function openOrMake(name, units) {
+    function openOrMake(name, units, large) {
         for (var i = 0; i < app.documents.length; i++) {
             if (app.documents[i].name === name) {
                 if (app.activeDocument !== app.documents[i]) { app.activeDocument = app.documents[i]; }
@@ -38,8 +39,10 @@ var FDP = (function () {
         }
         var preset = new DocumentPreset();
         preset.units = units;
-        preset.width = 800;
-        preset.height = 600;
+        // An artboard this size is what makes Illustrator use a large canvas,
+        // whose scale is 10; convertToLargeCanvas() fails in Illustrator 2026.
+        preset.width = large ? 20000 : 800;
+        preset.height = large ? 20000 : 600;
         preset.colorMode = DocumentColorSpace.RGB;
         var d = app.documents.addDocument('', preset);
         var folder = new Folder(Folder.temp.fsName + '/fdp-probes');
@@ -49,13 +52,16 @@ var FDP = (function () {
         return d;
     }
 
-    /** Which of the two the fixtures below work in: the probes' own
+    /** Which of the three the fixtures below work in: the probes' own
         document, in points, unless a probe asked for the one in millimeters,
         which is for what a typed number means when a document is not measured
-        in points. */
+        in points, or for the one on a large canvas, also in millimeters, which
+        shows every length multiplied by the document's scale. */
     api.inMillimeters = false;
+    api.onLargeCanvas = false;
 
     api.doc = function () {
+        if (api.onLargeCanvas) { return openOrMake(api.LARGE_DOC_NAME, RulerUnits.Millimeters, true); }
         return api.inMillimeters ? openOrMake(api.MM_DOC_NAME, RulerUnits.Millimeters)
                                  : openOrMake(api.DOC_NAME, RulerUnits.Points);
     };
@@ -65,6 +71,11 @@ var FDP = (function () {
         DoJavaScript call, not this one. */
     api.useMillimeters = function (on) {
         api.inMillimeters = !!on;
+        return api.doc().name;
+    };
+
+    api.useLargeCanvas = function (on) {
+        api.onLargeCanvas = !!on;
         return api.doc().name;
     };
 

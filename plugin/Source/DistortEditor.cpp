@@ -427,7 +427,7 @@ namespace
         ai::UnicodeString evaluated;
         AIBoolean changed = false;
         AIDouble result = 0.0;
-        const AIErr err = sAIUser->EvaluateExpression(text, options, evaluated, changed, result);
+        const AIErr err = sAIUser->EvaluateExpressionWithoutScale(text, options, evaluated, changed, result);
         if (shown != nullptr) *shown = evaluated;
         // "Changed" is how the evaluator says the text was not a number it
         // could take as it stood: it fell back to the old value, or clipped.
@@ -463,7 +463,13 @@ bool DistortEditor::ParseLength(const std::wstring& text, double* points, std::w
         if (!Evaluate(ai::UnicodeString("1000000 pt"), unit, 1.0e12, &million, nullptr) || !(million > 0.0)) return false;
         pointsPerUnit = 1.0e6 / million;
     }
-    const double result = value * pointsPerUnit;
+    // A document on a large canvas has a scale, and shows every length
+    // multiplied by it; FormatLength's text already is. Artwork coordinates
+    // are the shown length divided by it, so the evaluator is asked without
+    // the scale and it is taken out here, once.
+    AIReal scale = 1.0;
+    if (sAIDocument == nullptr || sAIDocument->GetDocumentScale(scale) != kNoErr || !(scale > 0.0)) scale = 1.0;
+    const double result = value * pointsPerUnit / static_cast<double>(scale);
     if (!(std::fabs(result) <= 1.0e7)) return false;
     *points = result;
     return true;

@@ -51,7 +51,7 @@ Two tests need no Illustrator. The first compiles *QuadMath.h* unmodified and ch
 .\tools\test-helpers.ps1
 ```
 
-The rest drive a real Illustrator over COM, with the plugin installed. They drive Illustrator 2026, or Illustrator 2027 when the environment variable `AI_GENERATION` is `31`, and some of them quit and restart that version without saving, so save your work there first. A session of another version is never quit or ended: while one is open, the tools do not start Illustrator, and a tool that has to restart it stops with a message. They work only in their own documents, *fdp-probe.ai* in points and *fdp-probe-mm.ai* in millimeters, in the temp folder, found by name, and never in whatever document happens to be open. They leave both open: a script that closes one document and activates another is where Illustrator 30.7.0 crashes (section M of the investigation):
+The rest drive a real Illustrator over COM, with the plugin installed. They drive Illustrator 2026, or Illustrator 2027 when the environment variable `AI_GENERATION` is `31`, and some of them quit and restart that version without saving, so save your work there first. A session of another version is never quit or ended: while one is open, the tools do not start Illustrator, and a tool that has to restart it stops with a message. They work only in their own documents, *fdp-probe.ai* in points, *fdp-probe-mm.ai* in millimeters, and *fdp-probe-large.ai* on a large canvas, in the temp folder, found by name, and never in whatever document happens to be open. They leave them open: a script that closes one document and activates another is where Illustrator 30.7.0 crashes (section M of the investigation):
 
 ```powershell
 .\tools\probe-poc.ps1            # the plugin and Adobe's own dialog edit the same state
@@ -107,7 +107,7 @@ Move the crash-sequence files to *docs/evidence/history/* afterward; their faile
 
 After changing the plugin, `.\tools\redeploy.ps1` builds, quits Illustrator (closing every document without saving), installs, and starts it again.
 
-Probe scripts share *tools/fixtures.jsx*, and work only in their own documents, *fdp-probe.ai* and *fdp-probe-mm.ai* in the temp folder. Two Illustrator scripting behaviors shape them, and both cost a run before they were understood:
+Probe scripts share *tools/fixtures.jsx*, and work only in their own documents, *fdp-probe.ai*, *fdp-probe-mm.ai*, and *fdp-probe-large.ai* in the temp folder. Two Illustrator scripting behaviors shape them, and both cost a run before they were understood:
 
 - **A document made active in one call is not yet the current document to a plugin in that call.** Session setup activates the probe document in a call of its own.
 - **After page items are removed in a call, items added later in that call are missing from every collection** (`pageItems`, `pathItems`, `getByName`) until the next call. Fixtures register what they create, and `FDP.named` falls back to that registry.
