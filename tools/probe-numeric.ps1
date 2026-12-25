@@ -124,6 +124,14 @@ function Press($dlg, [int] $id) { [Win]::PostMessageW($dlg, $WM_COMMAND, (MakeWP
 # dialog tells a pressed Undo from other ways of reaching the command that way.
 function Click($dlg, [int] $id) { [Win]::PostMessageW($dlg, $WM_COMMAND, (MakeWParam $id 0), [Win]::GetDlgItem($dlg, $id)) | Out-Null }
 function ButtonText($dlg, [int] $id) { [Win]::ControlText([Win]::GetDlgItem($dlg, $id)) }
+# A posted key is taken up only once Illustrator has drawn the preview, which
+# takes longer than usual while somebody uses the computer. What the button
+# reads in the end is returned.
+function Wait-ButtonText($dlg, [int] $id, [string] $text) {
+    $deadline = (Get-Date).AddSeconds(10)
+    while ((ButtonText $dlg $id) -ne $text -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 100 }
+    ButtonText $dlg $id
+}
 
 # One dialog session: the job opens it; $work runs against the window.
 function Session([int] $corner, [scriptblock] $work) {
@@ -264,11 +272,11 @@ Check 'dialog' 'Undo puts every corner where it is with no distortion, as one un
 Fresh
 $before = Dst; $pastBefore = Past
 $s = Session 1 { param($dlg) SetField $dlg 2 '380 pt'; Start-Sleep -Milliseconds 300
-    [Win]::PostMessageW($dlg, $WM_SYSKEYDOWN, [IntPtr] $VK_MENU, [IntPtr] 0x20000001) | Out-Null; Start-Sleep -Milliseconds 300
-    $labels = '{0}/{1}' -f (ButtonText $dlg $kUndo), (ButtonText $dlg $IDCANCEL)
+    [Win]::PostMessageW($dlg, $WM_SYSKEYDOWN, [IntPtr] $VK_MENU, [IntPtr] 0x20000001) | Out-Null
+    $labels = '{0}/{1}' -f (Wait-ButtonText $dlg $kUndo 'Reset'), (ButtonText $dlg $IDCANCEL)
     Click $dlg $kUndo; Start-Sleep -Milliseconds 300
-    [Win]::PostMessageW($dlg, $WM_KEYUP, [IntPtr] $VK_MENU, [IntPtr] 0xC0000001) | Out-Null; Start-Sleep -Milliseconds 300
-    $labels += '/' + (ButtonText $dlg $kUndo)
+    [Win]::PostMessageW($dlg, $WM_KEYUP, [IntPtr] $VK_MENU, [IntPtr] 0xC0000001) | Out-Null
+    $labels += '/' + (Wait-ButtonText $dlg $kUndo 'Undo')
     Press $dlg $IDOK; $labels }
 Check 'dialog' 'with Alt held, Undo reads Reset and Cancel still reads Cancel; Reset puts back the corners the dialog opened with' ("{0}; Reset/Cancel/Undo; OK with nothing changed" -f $before) ("{0}; {1}; {2}" -f (Dst), $s.Observed, $s.Said) ((Dst) -eq $before -and $s.Observed -eq 'Reset/Cancel/Undo' -and $s.Said -match 'nothing changed' -and (Past) -eq $pastBefore)
 
