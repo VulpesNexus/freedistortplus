@@ -10,7 +10,7 @@
 - **An archive for each Illustrator.** One is for Illustrator 2026 and one for Illustrator 2027. They hold the same program, each built against its own year's SDK, and an *INSTALL.txt* that names that Illustrator alone. With both installed, each gets its own.
 - ***INSTALL.txt* brought up to date.** It says that opening the editor adds nothing until the first edit, and counts the three settings the corners dialog remembers.
 
-**Tested** on Windows 11, each edition in its own Illustrator, with the exact files offered here. Illustrator 2026 (30.8.3): 295 checks passed and none failed. Illustrator 2027 (31.0.1): 295 checks passed and none failed. Another 90 checks passed outside Illustrator, on the two builds and on the source they share. All of them were run by script; nobody checked this version by hand. Every row is in [docs/FREE_DISTORT_SUPPORT_MATRIX.md](https://github.com/VulpesNexus/freedistortplus/blob/v0.2.1/docs/FREE_DISTORT_SUPPORT_MATRIX.md).
+**Tested** on Windows 11, each edition in its own Illustrator, with the exact files offered here. Illustrator 2026 (30.8.3): 295 checks passed and none failed. Illustrator 2027 (31.0.1): 295 checks passed and none failed. Another 89 checks passed outside Illustrator, on the two builds and on the source they share. All of them were run by script; nobody checked this version by hand. Every row is in [docs/FREE_DISTORT_SUPPORT_MATRIX.md](https://github.com/VulpesNexus/freedistortplus/blob/v0.2.1/docs/FREE_DISTORT_SUPPORT_MATRIX.md).
 
 **Not checked in this version**, by script or by hand:
 
@@ -20,6 +20,8 @@
 - choosing a fill's or a stroke's row in the *Appearance* panel before adding a *Free Distort* there
 - a real move of the corners dialog between two monitors with different scales; it was sent the message Windows sends for that
 - how the tool's icon looks beside the others
+
+While a script saved, closed, and reopened documents, Illustrator crashed once in 16 cycles in each version during these tests. With no plugin loaded, it crashed at the same address, in 2026 and in 2027.
 
 ## 0.2.0
 

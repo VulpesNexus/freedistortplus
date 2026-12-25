@@ -17,6 +17,17 @@ screen was locked throughout.
   31.0.1       FreeDistort+ alone            60        0
   31.0.1       this and other plugins        16        1  Illustrator.exe+0x15773c7   (probe-churn, ../2027/churn.txt)
 
-Reading. The crash in 30.8.3 is Illustrator's own: it comes at the same address with no plugin loaded. In 31.0.1 the
-plugin made no difference in 60 cycles each. The one crash there did not come back in 120 more cycles, with or without
-the plugin, so what caused it is not known.
+Second comparison, 31.0.1, the same evening, with the screen unlocked. LiveShear's persistence probe had lost
+Illustrator twice that afternoon at the same address, 0x15773c7, with this and the other plugins loaded, so its document
+cycle was run with named plugins only: one object with an effect; the document saved, closed, and reopened twice; the
+next document set up. Every session was fresh and made 10 cycles, or went up to the crash.
+
+  Illustrator  in the plug-in folder     cycles  crashes  fault
+  31.0.1       nothing                        2        1  Illustrator.exe+0x15773c7
+  31.0.1       nothing                       10        0
+  31.0.1       LiveShear alone, not used      8        1  Illustrator.exe+0x15773c7
+  31.0.1       LiveShear alone, not used     10        0
+  31.0.1       LiveShear alone, in use       40        0   (four sessions, two of them with its version 0.1.3)
+
+Reading. Both crashes are Illustrator's own: each comes at the same address with no plugin loaded. In 31.0.1 it is rare
+and irregular, and 60 cycles of the first comparison went by without it.
