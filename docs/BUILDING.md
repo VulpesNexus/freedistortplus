@@ -66,11 +66,14 @@ python .\tools\solve-source-quads.py    # which reading of a source fits
 .\tools\probe-numeric.ps1        # the corners dialog and arrow keys, in the host, in several units and on a large canvas
 .\tools\probe-appearance.ps1     # Free Distort inside a fill or stroke, above them, and on objects with none yet; explanations
 .\tools\probe-snap.ps1           # Illustrator's Smart Guides during a drag, with this tool's own targets
+.\tools\probe-windows.ps1        # the tool's icon, a double-click on it, the About window, the outline on the screen, and the dialog at other display scales
 .\tools\probe-lifecycle.ps1      # the object, the effect, or the document changing under the editor; a leak watch
 python .\tools\make-support-matrix.py   # regenerates docs/FREE_DISTORT_SUPPORT_MATRIX.md from the results
 ```
 
 A drag with the real mouse cannot be scripted (section F of the investigation), so a person makes it and *tools/record-manual-drag.ps1* reads everything back over COM; its own help lists the steps before and after the drag. The same holds for *tools/record-free-transform.ps1* (one drag with Illustrator's *Free Transform* tool at a time, classified by *python .\tools\solve-free-transform.py*), *tools/record-manual-checks.ps1* (the icon, the dialog, the About window, a real click and real arrow keys), *tools/record-manual-appearance.ps1* (the explanations a double-click and a canvas click give, and a Free Distort put inside a fill from the *Appearance* panel), and *tools/record-manual-snap.ps1* (a snap onto another path's anchor, which Smart Guides offer only once the pointer has passed over it; `-Phase setup`, the drag, then `-Phase read`).
+
+*probe-windows.ps1* covers what a script can reach of those checks: Illustrator's *Tools* panel, menu bar, and dialogs take posted window messages, though its canvas does not. The support matrix ends with a table of the checks by hand that says, for each, what the script covers and what nothing covers when no person makes it. It looks for the tool in the *Tools* panel, and leaves the rows about its icon *NOT RUN* when the panel does not show it.
 
 Two windows can be looked at without Illustrator. Each harness builds the plugin's own source file unmodified:
 
@@ -83,6 +86,8 @@ Two windows can be looked at without Illustrator. Each harness builds the plugin
 Each writes its raw output under *docs/evidence/*, or under *docs/evidence/2027/* when it drives Illustrator 2027, through `Hide-Personal` in *tools/ai.ps1*, so paths that name the machine are redacted as they are written.
 
 *probe-poc.ps1* opens Adobe's Free Distort dialog twice. The call that opens it blocks, so a background job (*tools/dialog-driver.ps1*) finds the window and drives it with posted window messages, which do not move the real pointer or take the keyboard. The dialog does take the foreground while it is open, which matters if someone else is using the desktop.
+
+Keep the computer unlocked while *probe-persistence.ps1* runs: with the screen locked, Windows refuses the clipboard to every program, and copying and pasting fails.
 
 All of them, in order, with the solvers and the matrix at the end and a count of results per probe: `.\tools\run-detached.ps1 -Probe run-suite.ps1` (an hour or more). It covers one edition, the one of the Illustrator it drives; set `$env:AI_GENERATION = '31'` first for Illustrator 2027. The math test and the dialog harness use no Adobe SDK, so one run of them covers both editions.
 
@@ -156,7 +161,7 @@ The binary that ships is the binary that was tested, so nothing is rebuilt after
 1. Set the version in *plugin/Source/FDPID.h* and commit, so the working tree is clean.
 2. `.\tools\probe-build.ps1 -Year 2026 -SdkRoot "<path to>\Adobe Illustrator 2026 SDK"`, and the same for 2027, rebuild both configurations and record the Release binary in *docs/evidence/build.txt* or *docs/evidence/2027/build.txt*: warnings, identity, runtime, dependencies, embedded paths, and its SHA-256.
 3. `.\tools\install.ps1`, start Illustrator 2026, and `.\tools\run-detached.ps1 -Probe run-suite.ps1`. When it has finished, quit Illustrator 2026, set `$env:AI_GENERATION = '31'`, and do the same for Illustrator 2027. The suite checks before every probe that Illustrator renders a Free Distort, and stops if it does not. Keep Illustrator's window restored rather than minimized: a capture of the document view behind the corners dialog came out blank from a minimized one. `Start-Ai` in *tools/ai.ps1* shows it without taking the foreground.
-4. The checks made by hand: *record-manual-drag.ps1*, *record-manual-checks.ps1*, *record-manual-appearance.ps1*, and *record-manual-snap.ps1*. They too record the Illustrator that `AI_GENERATION` names; what is not made by hand in Illustrator 2027 stays *untested* in its column of the support matrix. Then `.\tools\CornerHarness\build.ps1 -Test`, `.\tools\capture-harness.ps1`, *tools/capture-view.ps1* for *editor-handles-on-canvas.png*, and `python .\tools\make-support-matrix.py`.
+4. The checks made by hand, when a person makes them: *record-manual-drag.ps1*, *record-manual-checks.ps1*, *record-manual-appearance.ps1*, and *record-manual-snap.ps1*. They too record the Illustrator that `AI_GENERATION` names. Records of an earlier version move to *docs/evidence/history/*, with their date in the name. Rows whose check by hand was not made read *verified by script* or *untested* in the support matrix, and the release page has to name what nothing covered. Then `.\tools\CornerHarness\build.ps1 -Test`, `.\tools\capture-harness.ps1`, *tools/capture-view.ps1* for *editor-handles-on-canvas.png*, and `python .\tools\make-support-matrix.py`.
 5. Replace each *TO FILL IN* in *README.md* and *RELEASE_NOTES.md* with what the tests gave.
 6. `.\tools\make-release.ps1` packs both editions, or neither: it refuses unless each binary is the one its year's *build.txt* records and the one installed for that Illustrator, every evidence file postdates the build, the suite has run in both, no check failed, and no *TO FILL IN* is left. It writes *dist\FreeDistortPlus-\<version>-Illustrator-2026.zip* and *-2027.zip*, and the symbol files beside them rather than inside them.
 

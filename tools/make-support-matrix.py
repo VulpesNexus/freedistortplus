@@ -7,6 +7,11 @@ any failed, "untested" when a case has not been run. Rows that state a design
 limit, something Adobe's effect cannot represent, or something not built yet
 say so.
 
+Some rows also name a check that a person makes at Illustrator. When every
+other case passed and that check was not made for this version, the row reads
+"verified by script", and the table of checks by hand at the end says what a
+script covered of it and what nothing covered.
+
 The two editions each have a status: Illustrator 2026's results are in
 docs/evidence, Illustrator 2027's in docs/evidence/2027. The tests that run
 outside Illustrator use no Adobe SDK, so one run of them counts for both.
@@ -36,7 +41,12 @@ FEATURES = [
      [("numeric", "OK with nothing typed changes nothing"), ("numeric", "...and adds no undo step"), ("numeric", "an offset of 25 pt"), ("numeric", "...as exactly one undo step"),
       ("numeric", "...which one Undo takes back"), ("numeric", "a position of 200 pt"), ("numeric", "Cancel after typing"), ("numeric", "...and leaves no undo step"),
       ("numeric", "the up arrow in a field"), ("numeric", "Enter in a field"), ("corner-dialog", "OK with nothing typed"),
-      ("manual", "double-click on the tool icon opens")]),
+      ("windows", "opens the corners dialog on the selected object"), ("manual", "double-click on the tool icon opens")]),
+    ("capability", "The corners dialog follows the scale of the monitor it is on", "n/a", "yes: laid out again when Windows says the scale changed, with what was typed kept", "nothing stored",
+     [("corner-dialog", "on a monitor with twice the scale"), ("corner-dialog", "...and back on the first monitor"), ("corner-dialog", "...and what was typed before the move"),
+      ("windows", "told of a change to 125 percent"), ("windows", "told of a change to 150 percent"), ("windows", "told of a change to 200 percent"),
+      ("windows", "told of a change to 100 percent"), ("windows", "...and still answers"),
+      ("manual", "dragged between two monitors")]),
     ("capability", "Undo in the corners dialog, and Reset with Alt", "Alt turns Cancel into Reset", "Undo puts every corner back where it is with no distortion; with Alt it reads Reset and puts back what the dialog opened with; Cancel stays Cancel", "nothing stored",
      [("corner-dialog", "Undo puts every corner"), ("corner-dialog", "the button reads Undo"), ("corner-dialog", "with Alt held, Undo reads Reset"),
       ("corner-dialog", "Reset puts back every corner"), ("corner-dialog", "with Alt held, Cancel still cancels"),
@@ -53,11 +63,20 @@ FEATURES = [
       ("numeric", "in a document measured in millimeters, a field typed '1 in'"), ("numeric", "in a document measured in millimeters, a field typed '12 pt'"),
       ("numeric", "in a document measured in millimeters, a field typed '10+5'"), ("numeric", "...and a length is shown in millimeters"),
       ("numeric", "puts the top-left corner 10 mm from the ruler origin")]),
+    ("capability", "A length typed in a document on a large canvas is the length its rulers show", "whole points", "yes, measured in millimeters, points, and inches", "nothing stored",
+     [("numeric", "on a large canvas measured in millimeters"), ("numeric", "on the ruler of the document in millimeters"),
+      ("numeric", "on a large canvas measured in points"), ("numeric", "on the ruler of the document in points"),
+      ("numeric", "on a large canvas measured in inches"), ("numeric", "on the ruler of the document in inches"),
+      ("windows", "a shown value retyped in the dialog"), ("windows", "typed for a corner puts it at 100 mm on the ruler")]),
     ("capability", "Arrow keys move the selected corner by Illustrator's keyboard increment, Shift by ten", "no", "yes: click a handle to select it; one undo step per key", "yes",
-     [("numeric", "with a corner selected, Right then Up"), ("numeric", "...one undo step per key"), ("manual", "Right three times and Shift+Right once"),
+     [("numeric", "with a corner selected, Right then Up"), ("numeric", "...one undo step per key"), ("windows", "keyboard increment is the preference"),
+      ("windows", "Right three times moves the selected corner"), ("windows", "an arrow key, Undo, and the arrow key again"), ("manual", "Right three times and Shift+Right once"),
       ("manual", "...one undo step per key press"), ("manual", "does not also nudge the art"), ("manual", "keyboard increment is the one"), ("manual", "a real click on a handle selects")]),
+    ("capability", "A selected corner stays with its object", "n/a", "yes: selecting another object lets the corner go, so an arrow key does not distort that object", "nothing stored",
+     [("lifecycle", "a selected corner stays selected while its object does"), ("lifecycle", "through an Undo of an edit to it"), ("lifecycle", "is let go when another object is selected"),
+      ("windows", "gives that object no Free Distort")]),
     ("capability", "The tool's icon and the About window follow Illustrator's theme", "n/a", "yes", "nothing stored",
-     [("manual", "the tool icon matches"), ("manual", "opens the templated About window")]),
+     [("windows", "the tool's icon is drawn in its slot"), ("windows", "opens the About window, which names this version"), ("manual", "the tool icon matches"), ("manual", "opens the templated About window")]),
     ("capability", "One undo step per drag", "one per dialog OK", "yes", "nothing stored",
      [("editor", "four drag steps make one undo step"), ("editor", "one Undo takes the whole drag back")]),
     ("capability", "Cancel restores exactly", "Cancel", "Esc during a drag", "nothing stored",
@@ -125,12 +144,13 @@ FEATURES = [
     ("capability", "Says why when there is nothing it can edit", "n/a", "yes: a double-click on the tool, the menu command, or a click on the canvas explains, in an alert", "nothing stored",
      [("appearance", "with two objects selected opens no dialog and says why"), ("appearance", "on an embedded image, it says"),
       ("appearance", "the menu command says why too"), ("appearance", "the explanation is shown in an alert"),
+      ("windows", "with two objects selected shows an alert"), ("windows", "with a linked file selected shows an alert"),
       ("manual-appearance", "a double-click on the tool icon shows an alert saying why"), ("manual-appearance", "a click on the canvas with the tool explains once")]),
     ("capability", "Live text stays live and editable", "yes", "yes", "yes",
      [("support", "retyping the live text redraws it")]),
     ("capability", "Adobe's Free Distort item and Apply Last Effect beside this command", "yes", "unaffected", "n/a",
      [("persistence", "Apply Last Effect repeats it")]),
-    ("refusal", "Declines what it cannot show truthfully: images, and a source frame with no width or height", "n/a", "yes, with a reason", "nothing stored",
+    ("refusal", "Declines what it cannot show truthfully: images, embedded or linked, and a source frame with no width or height", "n/a", "yes, with a reason", "nothing stored",
      [("support", "the editor declines art"), ("editor", "source frame has no width is not edited")]),
     ("capability", "Reads a source quad that is not a rectangle exactly as Adobe's renderer does", "converts it to a rectangle on OK, drawing unchanged", "yes, and checks its reading against Adobe's own commit", "yes",
      [("source-reading", "fits every case"), ("source-reading", "without changing the drawing"), ("source-reading", "control: the obvious readings")]),
@@ -142,9 +162,9 @@ FEATURES = [
       ("source-follow", "every blend step"), ("source-reading", "after each of Illustrator's own operations")]),
     ("capability", "A drag with the real mouse, through Illustrator's own tool dispatch", "n/a", "yes: one undo step, pointer coordinates unrounded", "yes",
      [("mouse", "reaches the editor"), ("mouse", "one undo step"), ("mouse", "commits its corners"), ("mouse", "back exactly")]),
-    ("capability", "The live outline during a real drag, and Adobe's render on release, as seen by a person", "n/a", "yes", "nothing stored",
-     [("mouse", "captured before the mouse-down"), ("mouse", "preview outline follows a real drag"), ("mouse", "fill updates when a real drag is released")]),
-    ("limit", "Illustrator 30.7.0 can crash or hang after a script closes and reopens documents", "the same", "the same: it reproduces with no third-party plugin loaded, at the offsets the probes died at (crash-ab evidence)", "n/a", []),
+    ("capability", "The live outline during a drag, and Adobe's render on release, on the screen", "n/a", "yes", "nothing stored",
+     [("windows", "with the corner at (370, 345)"), ("windows", "with the corner at (400, 360)"), ("windows", "after the release, Adobe's fill covers"), ("mouse", "captured before the mouse-down"), ("mouse", "preview outline follows a real drag"), ("mouse", "fill updates when a real drag is released")]),
+    ("limit", "Illustrator can crash or hang after a script closes and reopens documents", "the same", "the same: on 30.7.0 it reproduces with no third-party plugin loaded, at the offsets the probes died at (crash-ab evidence)", "n/a", []),
     ("limit", "Adobe's own rendering updates during a drag", "yes, in the preview", "no: Illustrator does not repaint the document inside a tool's drag loop; the outline below stands in, and Adobe's render lands on release", "nothing stored", []),
     ("capability", "A live outline during the drag of exactly where Adobe will draw every anchor and handle", "n/a", "yes, for any art, when Free Distort's result is the whole appearance: the last effect, or inside the only fill or stroke drawn", "nothing stored",
      [("preview", "a drag opens with a preview"), ("preview", "every previewed anchor and handle is where Adobe draws it"), ("preview", "matches the glyph outlines"),
@@ -159,6 +179,43 @@ ART = ["path", "compound path", "group", "clipping group", "point text", "area t
 
 
 HOST_FREE = {"mathtest", "corner-dialog"}
+
+# The checks a person makes, by the probe that records them.
+HAND = {"mouse", "manual", "manual-appearance", "manual-snap"}
+
+# check, (probe, case substring) of its record, what a script does instead, what only a person can show
+BY_HAND = [
+    ("A corner dragged with the real mouse, and one *Undo*", ("mouse", "reaches the editor"),
+     "the same drag code, run through the plugin's test bridge: the corner lands where it is put, unrounded, as one undo step; the outline is on the screen at two places of the corner, and Adobe's fill follows on release",
+     "that Illustrator hands the tool a real press, drag, and release, and how the outline follows the pointer"),
+    ("A click on a handle", ("manual", "a real click on a handle selects"),
+     "the same corner, selected through the test bridge", "the click itself"),
+    ("Arrow keys, one of them with *Shift*", ("manual", "Right three times and Shift+Right once"),
+     "arrow keys posted to the document's window move the corner, one undo step each, and leave another object selected afterward undistorted",
+     "*Shift* for ten times the distance, and that the arrow keys move the artwork again once no corner is selected"),
+    ("*Keyboard Increment* read in Illustrator's settings", ("manual", "keyboard increment is the one"),
+     "the same preference, read by script", "nothing"),
+    ("How the tool's icon looks", ("manual", "the tool icon matches"),
+     "the icon is drawn in its place in the *Tools* panel, light and without color; its lightest gray and its neighbors' are recorded",
+     "whether it goes well with the icons beside it, at any interface brightness"),
+    ("A double-click on the tool's icon", ("manual", "double-click on the tool icon opens"),
+     "the same double-click, posted to the *Tools* panel, opens the corners dialog", "nothing"),
+    ("*Help > About VulpesNexus Plug-ins > FreeDistort+*", ("manual", "opens the templated About window"),
+     "the menu's own command opens the window, which is captured and closed", "nothing"),
+    ("A double-click on the tool's icon with two objects selected", ("manual-appearance", "a double-click on the tool icon shows an alert"),
+     "the same double-click, posted, shows the alert", "nothing"),
+    ("A click on the canvas with two objects selected, and a second one", ("manual-appearance", "a click on the canvas with the tool explains once"),
+     "nothing", "that the first click explains and the second does not"),
+    ("A *Free Distort* put inside a fill from the *Appearance* panel, and dragged", ("manual-appearance", "a Free Distort put inside a fill"),
+     "one put inside a fill through the test bridge is found, dragged through the bridge, typed into, and drawn",
+     "choosing the fill's row in the panel, and the real drag"),
+    ("A corner snapped onto another path's corner", ("manual-snap", "lands on the anchor exactly"),
+     "snapping onto the art's own bounding-box guide and the editor's own targets",
+     "Smart Guides offering an anchor the pointer passed over, and its label"),
+    ("The corners dialog dragged to a monitor with another scale", ("manual", "dragged between two monitors"),
+     "Windows' message for a change of scale, sent to the open dialog at 125, 150, 200, and 100 percent, on a monitor that stays at its own scale",
+     "a real move between two monitors, and the title bar"),
+]
 
 
 def load(folder):
@@ -183,8 +240,12 @@ def status(rows, kind, cases):
     if kind in STATUS:
         return STATUS[kind]
     found = []
+    unmade = False
     for probe, needle in cases:
         hits = [r for r in rows if r["probe"] == probe and needle in r["case"]]
+        if not hits and probe in HAND:
+            unmade = True
+            continue
         if not hits:
             return "untested"
         found.extend(hits)
@@ -193,7 +254,7 @@ def status(rows, kind, cases):
     if any(r["status"] == "FAIL" for r in found):
         return "**FAILED**"
     if all(r["status"] == "PASS" for r in found):
-        return "safe refusal" if kind == "refusal" else "verified"
+        return "safe refusal" if kind == "refusal" else "verified by script" if unmade else "verified"
     return "measured"
 
 
@@ -206,6 +267,7 @@ def main():
         "Generated by *tools/make-support-matrix.py* from the probe results in [evidence/](evidence/); do not edit by hand. Status values:",
         "",
         "- *verified*: every probe case the row names passed in that Illustrator.",
+        "- *verified by script*: every scripted case the row names passed, and a check by hand it also names was not made for this version; the table of [checks by hand](#checks-by-hand) says what that leaves open.",
         "- *safe refusal*: the editor declines the case, says why, and changes nothing, and the probe cases showing that passed.",
         "- *design limit*: something the host does not allow; the row says what stands in for it.",
         "- *not representable by Adobe Free Distort*: no editor could store it, because the effect's own model cannot express it.",
@@ -237,6 +299,13 @@ def main():
                 else:
                     cells.append("not measured")
             lines.append(f"| {art} | " + " | ".join(cells) + " |")
+
+    lines += ["", "## Checks by hand", "", "What a person looked at for earlier versions, and what stands in for it when nobody did for this one. The scripted part is *tools/probe-windows.ps1* and the probes named in the rows above; the earlier records are in [evidence/history/](evidence/history/).", "",
+              "| Check | By hand for this version | Covered by script | Covered by nothing |",
+              "| --- | --- | --- | --- |"]
+    for check, record, scripted, left in BY_HAND:
+        made = [year for year, rows in editions.items() if any(r["probe"] == record[0] and record[1] in r["case"] for r in rows)]
+        lines.append(f"| {check} | {'in Illustrator ' + ' and '.join(made) if made else 'no'} | {scripted} | {left} |")
 
     OUT.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     print(f"wrote {OUT.relative_to(ROOT)}")

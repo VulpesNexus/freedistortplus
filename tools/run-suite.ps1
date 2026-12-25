@@ -17,7 +17,9 @@
     environment variable AI_GENERATION set to 31 for Illustrator 2027, whose
     results go into docs/evidence/2027.
 
-    Needs Illustrator running with FreeDistortPlus.aip installed. The checks a
+    Needs Illustrator running with FreeDistortPlus.aip installed, and an
+    unlocked computer: Windows refuses the clipboard to every program while the
+    screen is locked, so probe-persistence.ps1 cannot copy and paste. The checks a
     person makes (record-manual-drag.ps1, record-manual-checks.ps1,
     record-free-transform.ps1) are not part of it.
 #>
@@ -38,13 +40,14 @@ $probes = @(
     @{ Name = 'probe-semantics.ps1'; Args = @{} },
     @{ Name = 'probe-editor.ps1'; Args = @{} },
     @{ Name = 'probe-preview.ps1'; Args = @{} },
-    @{ Name = 'probe-support.ps1'; Args = @{}; Rasterizes = $true },
+    @{ Name = 'probe-support.ps1'; Args = @{}; Rasterizes = $true; Links = $true },
     @{ Name = 'probe-persistence.ps1'; Args = @{} },
     @{ Name = 'probe-source-quads.ps1'; Args = @{} },
     @{ Name = 'probe-source-follow.ps1'; Args = @{} },
     @{ Name = 'probe-numeric.ps1'; Args = @{} },
     @{ Name = 'probe-appearance.ps1'; Args = @{}; Rasterizes = $true },
     @{ Name = 'probe-snap.ps1'; Args = @{} },
+    @{ Name = 'probe-windows.ps1'; Args = @{}; Links = $true },
     @{ Name = 'probe-lifecycle.ps1'; Args = @{} },
     @{ Name = 'probe-churn.ps1'; Args = @{} },
     @{ Name = 'probe-missing-plugin.ps1'; Args = @{ Phase = 'all' } }
@@ -92,7 +95,9 @@ foreach ($p in $probes) {
         # (docs/evidence/history/raster-churn-2026-09-17.txt). Twice the crash
         # landed on the first call of the probe after one that rasterizes, so
         # that probe gets a fresh session.
-        if ($p.Rasterizes) { Restart-Ai | Out-Null }
+        # A linked file placed in a session makes later edits through the test
+        # bridge lose undo steps (docs/evidence/history/linked-file-undo-2026-12-25.txt).
+        if ($p.Rasterizes -or $p.Links) { Restart-Ai | Out-Null }
     }
     catch {
         Write-Output ("THREW {0}: {1}" -f $p.Name, (Hide-Personal ([string] $_)))

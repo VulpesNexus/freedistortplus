@@ -13,7 +13,7 @@
 
     It does not build. The order for a release is: tools\probe-build.ps1 from a
     clean tree with each SDK, tools\install.ps1 for each year, the host suite
-    (tools\run-suite.ps1) in each Illustrator, and the checks made by hand, then
+    (tools\run-suite.ps1) in each Illustrator, any checks made by hand, then
     this. Packing a fresh build would ship a binary nobody tested: MSVC stamps
     a link time, so the same source built twice is two different files.
 
@@ -28,6 +28,7 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $dist = Join-Path $repo 'dist'
 $years = 2026, 2027
+$byHand = 'mouse.tsv', 'manual-checks.tsv', 'manual-appearance.tsv', 'manual-snap.tsv'
 $version = ''
 
 # A text with a gap left for a result says something nobody has tested yet.
@@ -138,18 +139,17 @@ foreach ($year in $years) {
     # nothing at all, rather than an old file.
     if ($year -ne 2026) {
         $shared = 'mathtest.tsv', 'corner-dialog.tsv', 'free-transform.tsv', 'free-transform-points.tsv'
-        $byHand = 'mouse.tsv', 'manual-checks.tsv', 'manual-appearance.tsv', 'manual-snap.tsv'
-        $absent = @(Get-ChildItem (Join-Path (Get-EvidenceFolder 2026) '*.tsv') | ForEach-Object { $_.Name } |
-                    Where-Object { $shared -notcontains $_ -and -not (Test-Path (Join-Path $evidence $_)) })
-        $notRun = @($absent | Where-Object { $byHand -notcontains $_ })
+        $notRun = @(Get-ChildItem (Join-Path (Get-EvidenceFolder 2026) '*.tsv') | ForEach-Object { $_.Name } |
+                    Where-Object { $shared -notcontains $_ -and $byHand -notcontains $_ -and -not (Test-Path (Join-Path $evidence $_)) })
         if ($notRun.Count -gt 0) {
             $notRun | ForEach-Object { Write-Output ("  missing: " + $_) }
             throw "The suite has not finished in Illustrator $year. Run tools\run-suite.ps1 with AI_GENERATION set to $($year - 1996)."
         }
-        # The support matrix shows these as untested, and the release page has to
-        # say so, too.
-        $absent | ForEach-Object { Write-Output ("  not made by hand in Illustrator {0}: {1}" -f $year, $_) }
     }
+    # The checks a person makes may be left out. The support matrix then says
+    # what a script covered of each and what nothing did, and the release page
+    # has to say so, too.
+    $byHand | Where-Object { -not (Test-Path (Join-Path $evidence $_)) } | ForEach-Object { Write-Output ("  not made by hand in Illustrator {0}: {1}" -f $year, $_) }
     $failed = @()
     foreach ($file in Get-ChildItem (Join-Path $evidence '*.tsv')) {
         $rows = @(Import-Csv -Path $file.FullName -Delimiter "`t")
