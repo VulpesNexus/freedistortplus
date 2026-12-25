@@ -125,6 +125,12 @@ function Stop-Ai {
     param()
 
     if (-not (Get-AiProcess)) { return 'Illustrator was not running.' }
+    # Quitting closes every document without saving, so a document that no
+    # probe made, opened by hand while the tests ran, ends this instead. Its
+    # name is not repeated: it is nobody's business but its author's.
+    $foreign = 0
+    try { $foreign = [int] (Invoke-AiScript '(function () { var n = 0; for (var i = 0; i < app.documents.length; i++) { if (!/^(fdp-|crash-host)/.test(app.documents[i].name)) { n++; } } return n; })();') } catch { }
+    if ($foreign) { throw ('Illustrator holds {0} that no probe made, so it was left open. Save and close what is yours, and run this again.' -f (Format-Count $foreign 'document' 'documents')) }
     # Close documents first so nothing raises a save prompt, then use the Quit
     # menu command, which works where Application.Quit() sometimes does not.
     try { Invoke-AiScript 'while (app.documents.length > 0) { app.documents[0].close(SaveOptions.DONOTSAVECHANGES); }' | Out-Null } catch { }

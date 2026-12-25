@@ -53,6 +53,13 @@ Check 'and the driven one is not started beside it' ($said -like 'Another Illust
 $script:running = @(New-FakeAi 2026)
 Check 'with only the driven version open, nothing is refused' ((Get-Refusal { Assert-NoOtherAi }) -eq 'nothing was refused') 'refused'
 
+# Quitting closes every document without saving. Only the probes' own may go
+# that way.
+function Invoke-AiScript([string] $Code) { $script:reached += "$Code;"; if ($Code -match 'fdp-') { 1 } }
+$script:reached = ''
+$said = Get-Refusal { Stop-Ai }
+Check 'an Illustrator with a document no probe made is not quit' ($said -like 'Illustrator holds 1 document that*' -and $script:reached -notmatch 'close|quit') $said
+
 # No tool may go around those functions: every other look at the process list
 # has to say which version it means, but install.ps1, which refuses while any
 # version is open.
