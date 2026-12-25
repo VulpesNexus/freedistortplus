@@ -1,0 +1,19 @@
+FreeDistort+ -- document churn A/B, 2026-12-25 11:12
+cycle 1 tool: survived (active yes)
+cycle 1 control: survived (active no)
+cycle 2 tool: CRASHED: The remote procedure call failed. (Exception from HRESULT: 0x800706BE) (active no)
+cycle 2 control: survived (active no)
+cycle 3 tool: survived (active yes)
+cycle 3 control: survived (active no)
+cycle 4 tool: survived (active yes)
+cycle 4 control: survived (active no)
+cycle 5 tool: survived (active yes)
+cycle 5 control: survived (active no)
+cycle 6 tool: survived (active yes)
+cycle 6 control: survived (active no)
+cycle 7 tool: survived (active yes)
+cycle 7 control: survived (active no)
+cycle 8 tool: survived (active yes)
+cycle 8 control: survived (active no)
+tool: 7 survived, 1 crashed
+control: 8 survived, 0 crashed

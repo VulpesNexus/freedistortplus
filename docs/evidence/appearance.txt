@@ -1,4 +1,4 @@
-FreeDistort+ -- Free Distort wherever Illustrator accepts it, 2026-09-17 20:12
+FreeDistort+ -- Free Distort wherever Illustrator accepts it, 2026-12-25 10:42
 [PASS] a Free Distort can be put inside the fill: at paint:1:0; object paint:1:0
 [PASS] Adobe's edit path answers for one inside the fill: the input bounds are the path's geometric bounds, the stroke not counted: [90 330 340 100] from Adobe, asked 1 times
 [PASS] Adobe draws one inside the fill with the same bilinear map, on that paint alone: 5.91E-10 pt
@@ -16,10 +16,10 @@ FreeDistort+ -- Free Distort wherever Illustrator accepts it, 2026-09-17 20:12
 [PASS] ...as one undo step, adding nothing to the whole object: past 1; object paint:1:0
 [PASS] ...which one Undo takes back: entries 0 src (absent) dst (absent)
 [PASS] the corners dialog commits into the fill's Free Distort: (70,330 340,330 90,100 340,100); past 1; committed (70,330 340,330 90,100 340,100)
-[PASS] an arrow key moves the selected corner of the fill's Free Distort, as one undo step: (90,330 340,330 90,100 340.0028,100); past 1
+[PASS] an arrow key moves the selected corner of the fill's Free Distort, as one undo step: (90,330 340,330 90,100 340.001,100); past 1
 [PASS] a drag writes into a stroke's Free Distort the same way: (90,330 340,330 90,100 350,80); past 1; object paint:0:0
 [PASS] and into a pre-effect: pre:0; (90,330 360,350 90,100 340,100); past 1
-[PASS] with a Free Distort inside the only paint there is, the drag's outline is exactly where Adobe draws on release: whole yes; preview of 1 paths, 5 segments (captured before the drag); 0 pt
+[PASS] with a Free Distort inside the only paint there is, the drag's outline is exactly where Adobe draws on release: whole yes; preview of 1 path, 5 segments (captured before the drag); 0 pt
 [PASS] with another fill or stroke drawn beside it, the outline is not offered, and the status says why: whole no; another fill or stroke is drawn beside the one this Free Distort is on
 [PASS] a Free Distort inside a fill and one on the whole object are both found: object paint:1:0 0
 [PASS] the one the Appearance panel has in focus is the one edited, inside the fill included: paint:1:0, chosen by focus yes
@@ -40,7 +40,7 @@ FreeDistort+ -- Free Distort wherever Illustrator accepts it, 2026-09-17 20:12
 [PASS] the corners dialog closed with OK and nothing typed adds nothing: object; past 0; OK with nothing changed
 [PASS] ...Cancel after a previewed value adds nothing either: object; past 0; canceled
 [PASS] ...and OK after a typed value adds it, as one undo step: object 0; (70,330 340,330 90,100 340,100); past 1
-[PASS] an arrow key adds it too, as one undo step: object 0; (90,330 340,330 90,100 340.0028,100); past 1
+[PASS] an arrow key adds it too, as one undo step: object 0; (90,330 340,330 90,100 340.001,100); past 1
 [PASS] the menu command selects the editor and adds nothing by itself: object; past 0
 [PASS] a double-click on the tool with two objects selected opens no dialog and says why: dialog none; FreeDistort+ cannot edit multiple objects at once. Select only one object.
 [PASS] ...on an embedded image, it says Free Distort does not change raster images: FreeDistort+ cannot edit raster images. Free Distort leaves them unchanged.

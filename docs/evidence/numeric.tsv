@@ -15,6 +15,12 @@ numeric	units	in a document measured in millimeters, a field typed '12 pt' is ta
 numeric	units	in a document measured in millimeters, a field typed '10+5' is taken as 42,5196850393701 pt	42,5196850393701 pt	accepted yes, 42.5196850394 pt, shown as 15 mm	PASS
 numeric	units	...and a length is shown in millimeters	10 mm	10 mm	PASS
 numeric	units	...so in the corners dialog '10' puts the top-left corner 10 mm from the ruler origin, and the up arrow steps 1 mm	(28.346,330 342.835,330 90,100 340,100)	(28.3464566929,330 342.834645669,330 90,100 340,100); field showed 120,9444 mm	PASS
+numeric	units	on a large canvas measured in millimeters, a field retyped as it is shown keeps its value	100 pt	shown as 352,7778 mm at scale 10, taken as 100.000006299 pt	PASS
+numeric	units	...and '72 pt' typed there is 72 pt on the ruler of the document in millimeters	7.2 pt	taken as 7.2 pt at scale 10	PASS
+numeric	units	on a large canvas measured in points, a field retyped as it is shown keeps its value	100 pt	shown as 1000 pt at scale 10, taken as 100 pt	PASS
+numeric	units	...and '72 pt' typed there is 72 pt on the ruler of the document in points	7.2 pt	taken as 7.2 pt at scale 10	PASS
+numeric	units	on a large canvas measured in inches, a field retyped as it is shown keeps its value	100 pt	shown as 13,8889 in at scale 10, taken as 100.00008 pt	PASS
+numeric	units	...and '72 pt' typed there is 72 pt on the ruler of the document in inches	7.2 pt	taken as 7.2 pt at scale 10	PASS
 numeric	ruler	the dialog's positions are the ruler's, as Illustrator's artboard coordinates give them	90,270	90,270	PASS
 numeric	ruler	the ruler conversion round-trips exactly	90,330	90,330	PASS
 numeric	ruler	AIHardSoftSuite::ConvertCoordinates back from the ruler, with convertForDisplay, for contrast		90,-870	MEASURED
@@ -33,8 +39,8 @@ numeric	dialog	Undo puts every corner where it is with no distortion, as one und
 numeric	dialog	with Alt held, Undo reads Reset and Cancel still reads Cancel; Reset puts back the corners the dialog opened with	(90,330 400.123456789,330 90,100 340,100); Reset/Cancel/Undo; OK with nothing changed	(90,330 400.123456789,330 90,100 340,100); Reset/Cancel/Undo; OK with nothing changed	PASS
 numeric	dialog	linked, a top-left X offset of 10 pt gives the top-right corner the mirror image, 10 pt in from its undistorted place, whatever offset it had, as one undo step	(100,330 330,330 90,100 340,100); past 1	(100,330 330,330 90,100 340,100); past 1	PASS
 numeric	dialog	...the link is remembered for the next dialog: a bottom-right Y offset of -20 pt gives the top-right corner a Y offset of 20 pt	(90,330 400.123456789,310 90,100 340,120)	(90,330 400.123456789,310 90,100 340,120); top-right Y showed 20 pt	PASS
-numeric	keys	with a corner selected, Right then Up move that corner by the keyboard increment each	(90,330 400.123456789,330 90,100 340.0028,100.0028)	(90,330 400.123456789,330 90,100 340.0028,100.0028); increment 0.0028; 2, last: moved corner 3 by 0,0.0028	PASS
+numeric	keys	with a corner selected, Right then Up move that corner by the keyboard increment each	(90,330 400.123456789,330 90,100 340.001,100.001)	(90,330 400.123456789,330 90,100 340.001,100.001); increment 0.001; 2, last: moved corner 3 by 0,0.001	PASS
 numeric	keys	...one undo step per key	past 2	past 2	PASS
-numeric	keys	...and the art itself is not nudged	90,330,340,100;...	90,330,340,100;90,330,381.825865592,100.000112	PASS
+numeric	keys	...and the art itself is not nudged	90,330,340,100;...	90,330,340,100;90,330,381.825317766,100.00004	PASS
 numeric	keys	with no corner selected, Right is left to Illustrator: the art geometry, and the dictionary		90,330,340,100;90,330,381.825013418,100; (90,330 400.123456789,330 90,100 340,100)	MEASURED
 numeric	keys	with no corner selected, the plugin does not touch the dictionary	(90,330 400.123456789,330 90,100 340,100)	(90,330 400.123456789,330 90,100 340,100)	PASS

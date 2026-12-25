@@ -1,15 +1,18 @@
-FreeDistort+ -- lifecycle and repeated use, 2026-09-17 20:13
+FreeDistort+ -- lifecycle and repeated use, 2026-12-25 10:44
 [PASS] after its object is deleted the editor holds no target and a drag writes nothing: target none; could not begin: nothing is selected
 [PASS] after its Free Distort is removed from the appearance, the editor never writes into the removed one: it offers the object as one with none, and a drag adds a new Free Distort from the undistorted corners: none yet; object 0; (90,330 420,360 90,100 340,100)
 [PASS] with another effect moved ahead of it, a drag edits the Free Distort at its new index and leaves the other effect alone: post-effect 1; effect 0 Adobe Transform; (90,330 400,340 90,100 360,80)
 [PASS] a drag after an Undo starts from the state the Undo left, not from the undone one: (90,330 400,340 90,100 360,90)
 [PASS] ...and after Undo, Undo, Redo: (80,340 400,340 90,100 340,100)
+[PASS] a selected corner stays selected while its object does: 1
+[PASS] ...and through an Undo of an edit to it: 1
+[PASS] ...and is let go when another object is selected: target yes; corner -1
 [PASS] closing the editor's document leaves it with no target, and Illustrator running: target none
 [PASS] ...and in the document opened next, the editor edits normally: (90,330 410,350 90,100 340,100)
-before 60 cycles: handles 2982, GDI 591, USER 1485, private 3015 MB
-after 20: handles 2972, GDI 591, USER 1485, private 2755 MB
-after 40: handles 2927, GDI 591, USER 1474, private 2768 MB
-after 60: handles 2936, GDI 591, USER 1474, private 2770 MB
+before 60 cycles: handles 2347, GDI 592, USER 1507, private 2487 MB
+after 20: handles 2341, GDI 590, USER 1504, private 2332 MB
+after 40: handles 2344, GDI 590, USER 1500, private 2322 MB
+after 60: handles 2338, GDI 590, USER 1499, private 2335 MB
 [PASS] 60 cycles of open, canceled drag, committed drag, preview, undo and redo, select, measure, and tool switch complete with Illustrator alive: alive
-[PASS] ...without GDI or USER objects growing: GDI 591, USER 1474
-[MEASURED] handles and private memory before and after: handles 2982 -> 2937; private 3015 MB -> 2770 MB
+[PASS] ...without GDI or USER objects growing: GDI 590, USER 1499
+[MEASURED] handles and private memory before and after: handles 2347 -> 2340; private 2487 MB -> 2335 MB

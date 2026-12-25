@@ -29,7 +29,7 @@ By double-clicking on the tool, you get access to a numerical editor for precise
 
 3. If you have not already, point *Edit > Preferences > Plug-ins & Scratch Disks > Additional Plug-ins Folder* at that folder once, then restart Illustrator. Each Illustrator version keeps its own preference.
 
-The two editions are the same program, each built against its own year's Illustrator SDK. [TO FILL IN: the Illustrator 2026 and Illustrator 2027 versions they were tested on.]
+The two editions are the same program, each built against its own year's Illustrator SDK. They were tested on Illustrator 2026 (30.8.3) and Illustrator 2027 (31.0.1).
 
 No administrator rights are needed. Install only one copy: the same file name in both Illustrator's own *Plug-ins* folder and the additional folder makes Illustrator ignore the additional folder entirely. To uninstall, quit Illustrator and delete the *.aip*. *INSTALL.txt* in the archive says all of this in full.
 

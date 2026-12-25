@@ -1,4 +1,4 @@
-FreeDistort+ -- art types, 2026-09-17 20:08
+FreeDistort+ -- art types, 2026-12-25 10:37
 [PASS] path / the effect can be added: object	0
 [PASS] path / input bounds: from Adobe: [90 330 340 100]; geometric bounds [90 330 340 100]
 [PASS] path / dragging a corner redraws the art and leaves its geometry alone: visible 90,330,340,100 -> 90,337.2,381.739130435,100; geometric unchanged
@@ -40,3 +40,7 @@ FreeDistort+ -- art types, 2026-09-17 20:08
 [MEASURED] embedded raster / input bounds: from geometric: [90 330 340 100]; geometric bounds [90 330 340 100]
 [PASS] embedded raster / the editor declines art Adobe's effect does not change: Free Distort does not change raster images
 [PASS] embedded raster / Adobe's effect draws the image unchanged whatever its corners say: 90,330,340,100;90,330,340,100
+[PASS] linked image / the effect can be added: object	0
+[MEASURED] linked image / input bounds: from geometric: [120 380 270 267.5]; geometric bounds [120 380 270 267.5]
+[PASS] linked image / the editor declines art Adobe's effect does not change: Free Distort does not change linked files
+[PASS] linked image / Adobe's effect draws the image unchanged whatever its corners say: 120,380,270,267.5;120,380,270,267.5

@@ -1,0 +1,18 @@
+FreeDistort+ -- lifecycle and repeated use, 2026-12-25 11:17
+[PASS] after its object is deleted the editor holds no target and a drag writes nothing: target none; could not begin: nothing is selected
+[PASS] after its Free Distort is removed from the appearance, the editor never writes into the removed one: it offers the object as one with none, and a drag adds a new Free Distort from the undistorted corners: none yet; object 0; (90,330 420,360 90,100 340,100)
+[PASS] with another effect moved ahead of it, a drag edits the Free Distort at its new index and leaves the other effect alone: post-effect 1; effect 0 Adobe Transform; (90,330 400,340 90,100 360,80)
+[PASS] a drag after an Undo starts from the state the Undo left, not from the undone one: (90,330 400,340 90,100 360,90)
+[PASS] ...and after Undo, Undo, Redo: (80,340 400,340 90,100 340,100)
+[PASS] a selected corner stays selected while its object does: 1
+[PASS] ...and through an Undo of an edit to it: 1
+[PASS] ...and is let go when another object is selected: target yes; corner -1
+[PASS] closing the editor's document leaves it with no target, and Illustrator running: target none
+[PASS] ...and in the document opened next, the editor edits normally: (90,330 410,350 90,100 340,100)
+before 60 cycles: handles 3084, GDI 612, USER 1557, private 3300 MB
+after 20: handles 3088, GDI 608, USER 1555, private 3137 MB
+after 40: handles 3087, GDI 608, USER 1555, private 3082 MB
+after 60: handles 3071, GDI 608, USER 1548, private 3099 MB
+[PASS] 60 cycles of open, canceled drag, committed drag, preview, undo and redo, select, measure, and tool switch complete with Illustrator alive: alive
+[PASS] ...without GDI or USER objects growing: GDI 608, USER 1548
+[MEASURED] handles and private memory before and after: handles 3084 -> 3072; private 3300 MB -> 3099 MB

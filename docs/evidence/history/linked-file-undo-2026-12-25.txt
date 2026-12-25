@@ -1,0 +1,39 @@
+FreeDistort+ 0.2.1 -- undo steps lost after a linked file was placed in the session, 2026-12-25
+
+Why. In Illustrator 2027 (31.0.1), probe-lifecycle failed and Illustrator crashed when it ran in the session in which
+probe-windows had placed a linked PNG file. In a fresh session it passed.
+
+Narrowing. Each part of probe-windows ran alone in a fresh Illustrator 2027, then 25 rounds of two checks: a deleted
+object is let go by the editor, and one Undo takes back the second of two drags run through the test bridge. After the
+captures, the double-click, the alert, the About window, the arrow keys, the outline, the scale messages, and the large
+canvas: 0 of 25 rounds wrong each. After the linked file: 4 of 25 drags not taken back, 6 of 25 deletions noticed late.
+
+What it takes. A script places the file and removes it again, with no call to the plugin; each row a fresh session of
+40 rounds. "Plain script" is two moves of a path in calls of their own and one Undo, with no plugin called.
+
+  session                                   plain script    drags through the bridge
+  2027, nothing placed                      0 of 40 wrong    0 of 40 wrong
+  2027, linked file placed                  0 of 40         11 of 40
+  2027, linked file placed, editor open     0 of 40          8 of 40
+  2026 (30.8.3), linked file placed         0 of 40         11 of 40
+  2026, linked file placed, editor open     0 of 40         14 of 40
+
+A wrong round left no undo step: the history held 0 steps after the drag, and Undo changed nothing.
+
+A person's edits. The arrow key was posted to the document and the corners dialog opened with a posted double-click on
+the tool's icon and closed with OK, so neither ran inside a scripting call. One Undo each, after a linked file was
+placed; not taken back:
+
+  build and session                         arrow key       corners dialog    drag through the bridge
+  0.2.1, 2026, linked file placed           0 of 25         0 of 25           21 of 25
+  0.2.1, 2027, linked file placed           0 of 25         0 of 25           19 of 25
+  0.2.1, 2026, nothing placed               0 of 25         0 of 25            0 of 25
+  0.2.0, 2026, linked file placed           0 of 15         0 of 15           12 of 15
+
+Another plugin. In that last session, an effect was added through a plugin's own test bridge and undone, 25 times
+each: 10 not taken back through LiveShear, 17 through FreeDistort+.
+
+Reading. After a linked file was placed, Illustrator drops the undo step of many edits a plugin makes while a script's
+sendScriptMessage call runs, whichever plugin it is; 0.2.0 does the same. The arrow key and the dialog kept every step.
+A drag with the real mouse was not tried: posted input does not reach the canvas. What the two crashes that
+followed probe-windows, at Illustrator.exe+0xa11b46 and +0x47cb1e, have to do with it is not known.

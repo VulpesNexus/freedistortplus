@@ -40,3 +40,7 @@ support	embedded raster	the effect can be added	listed as a post-effect	object 0
 support	embedded raster	input bounds	Adobe answers	from geometric: [90 330 340 100]; geometric bounds [90 330 340 100]	MEASURED
 support	embedded raster	the editor declines art Adobe's effect does not change	no target, reason given	Free Distort does not change raster images	PASS
 support	embedded raster	Adobe's effect draws the image unchanged whatever its corners say	90,330,340,100;90,330,340,100	90,330,340,100;90,330,340,100	PASS
+support	linked image	the effect can be added	listed as a post-effect	object 0	PASS
+support	linked image	input bounds	Adobe answers	from geometric: [120 380 270 267.5]; geometric bounds [120 380 270 267.5]	MEASURED
+support	linked image	the editor declines art Adobe's effect does not change	no target, reason given	Free Distort does not change linked files	PASS
+support	linked image	Adobe's effect draws the image unchanged whatever its corners say	120,380,270,267.5;120,380,270,267.5	120,380,270,267.5;120,380,270,267.5	PASS

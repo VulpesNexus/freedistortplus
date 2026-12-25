@@ -3,7 +3,7 @@ missing-plugin	author	the plugin is loaded	loaded	loaded	PASS
 missing-plugin	author	the saved file names no part of this plugin	no FreeDistortPlus or VulpesNexus in the file	none	PASS
 missing-plugin	absent	the plugin is not loaded	absent	absent	PASS
 missing-plugin	absent	opening the document raises no alert at all	no alert	no alert	PASS
-missing-plugin	absent	the drawing is exactly what was saved	g1:540,330,790,100 g2:610,410,860,180 group:550,410,832.903226,100 path:90,330,381.73913,100 text:125.472656,388.62793,357.388896,314.681427	g1:540,330,790,100 g2:610,410,860,180 group:550,410,832.903226,100 path:90,330,381.73913,100 text:125.472656,388.62793,357.388896,314.681427	PASS
+missing-plugin	absent	the drawing is exactly what was saved	g1:540,330,790,100 g2:610,410,860,180 group:550,410,832.903226,100 path:90,330,381.73913,100 text:125.472656,388.62793,359.219986,297.861274	g1:540,330,790,100 g2:610,410,860,180 group:550,410,832.903226,100 path:90,330,381.73913,100 text:125.472656,388.62793,359.219986,297.861274	PASS
 missing-plugin	absent	the appearance, read by another plugin, is Adobe Free Distort	Adobe Free Distort	Adobe Free Distort	PASS
 missing-plugin	absent	Adobe's own dialog edits the effect with the plugin absent	OK commits a moved corner	dialog 1105,521,1455,870 view 1113,552,1447,862 class=DroverLord - Window Class | dragged 237,191,265,211 | closed=True via ok	PASS
 missing-plugin	return	the plugin is loaded again	loaded	loaded	PASS

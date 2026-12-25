@@ -4,8 +4,11 @@ lifecycle	removed	after its Free Distort is removed from the appearance, the edi
 lifecycle	moved	with another effect moved ahead of it, a drag edits the Free Distort at its new index and leaves the other effect alone	post-effect 1; effect 0 still Adobe Transform; corner 3 at 360,80	post-effect 1; effect 0 Adobe Transform; (90,330 400,340 90,100 360,80)	PASS
 lifecycle	undo	a drag after an Undo starts from the state the Undo left, not from the undone one	(90,330 400,340 90,100 360,90)	(90,330 400,340 90,100 360,90)	PASS
 lifecycle	undo	...and after Undo, Undo, Redo	(80,340 400,340 90,100 340,100)	(80,340 400,340 90,100 340,100)	PASS
+lifecycle	corner	a selected corner stays selected while its object does	1	1	PASS
+lifecycle	corner	...and through an Undo of an edit to it	1	1	PASS
+lifecycle	corner	...and is let go when another object is selected	target yes; corner -1	target yes; corner -1	PASS
 lifecycle	close	closing the editor's document leaves it with no target, and Illustrator running	target none	target none	PASS
 lifecycle	close	...and in the document opened next, the editor edits normally	(90,330 410,350 90,100 340,100)	(90,330 410,350 90,100 340,100)	PASS
 lifecycle	stress	60 cycles of open, canceled drag, committed drag, preview, undo and redo, select, measure, and tool switch complete with Illustrator alive	alive	alive	PASS
-lifecycle	stress	...without GDI or USER objects growing	GDI 591, USER 1485 at the start and 591, 1485 after 20 cycles; at most 20 more at the end	GDI 591, USER 1474	PASS
-lifecycle	stress	handles and private memory before and after		handles 2982 -> 2937; private 3015 MB -> 2770 MB	MEASURED
+lifecycle	stress	...without GDI or USER objects growing	GDI 592, USER 1507 at the start and 590, 1504 after 20 cycles; at most 20 more at the end	GDI 590, USER 1499	PASS
+lifecycle	stress	handles and private memory before and after		handles 2347 -> 2340; private 2487 MB -> 2335 MB	MEASURED

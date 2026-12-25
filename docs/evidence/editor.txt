@@ -1,8 +1,9 @@
-FreeDistort+ -- editing loop, 2026-09-17 20:08
+FreeDistort+ -- editing loop, 2026-12-25 10:37
 Editor selected.
 active	yes
 tool messages	down 0 drag 0 up 0 last hit -2 at 0,0
 target	valid
+last numeric	committed (90,330 400.123456789,310 90,100 340,120)
 location	none yet
 where	no Free Distort yet: the first edit adds one
 instances	0
@@ -15,11 +16,12 @@ quad	(90,330 340,330 90,100 340,100)
 source	rectangle
 quad from	the formula
 drag	none
+last preview	preview of 1 path, 5 segments (captured before the drag)
 active corner	-1
-keyboard increment	0.0028
-nudges	0
+keyboard increment	0.001
+nudges	2, last: moved corner 3 by 0,0.001
 smart guides	on
-preview source	preview of 1 paths, 5 segments
+preview source	preview of 1 path, 5 segments
 [PASS] the command selects the editor on an object with no Free Distort, with the bounds Adobe gives, taken from the path's geometry without asking, and adds nothing until the first edit: yes, valid, none yet, bounds from geometry [90 330 340 100], object
 [PASS] its handles sit on the input bounds: (90,330 340,330 90,100 340,100)
 begin corner 2 mode free start (90,330 340,330 90,100 340,100)

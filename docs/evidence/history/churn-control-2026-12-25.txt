@@ -1,0 +1,22 @@
+FreeDistort+ 0.2.1 -- the churn probe's document cycle with and without the plugin, 2026-12-25
+
+Why. probe-churn lost Illustrator once in each version, with this plugin and others loaded.
+
+Cycle. One object with a Free Distort; the document saved, saved as PDF with editing capabilities, closed, reopened,
+closed, and the next document set up. "Nothing" means that every .aip file was taken out of the Additional Plug-ins
+Folder, and put back afterward with the same hash; Adobe's own plugins stay. Those arms apply the effect with Adobe's
+own menu item, and the others through the test bridge, as the probe does. Every other cycle has another tool selected.
+Illustrator is restarted after a crash and the count goes on. Faults are read from the Windows Application log. The
+screen was locked throughout.
+
+  Illustrator  in the plug-in folder     cycles  crashes  fault
+  30.8.3       nothing                        2        1  Illustrator.exe+0x18f2c67
+  30.8.3       nothing                       60        1  Illustrator.exe+0x18f2c67
+  30.8.3       this and other plugins        16        1  Illustrator.exe+0x18f2c67   (probe-churn, ../churn.txt)
+  31.0.1       nothing                       60        0
+  31.0.1       FreeDistort+ alone            60        0
+  31.0.1       this and other plugins        16        1  Illustrator.exe+0x15773c7   (probe-churn, ../2027/churn.txt)
+
+Reading. The crash in 30.8.3 is Illustrator's own: it comes at the same address with no plugin loaded. In 31.0.1 the
+plugin made no difference in 60 cycles each. The one crash there did not come back in 120 more cycles, with or without
+the plugin, so what caused it is not known.

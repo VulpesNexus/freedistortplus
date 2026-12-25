@@ -1,0 +1,21 @@
+FreeDistort+ -- the icon, the windows, and the outline, reached by script, 2026-12-25 12:12
+[PASS] the tool's icon is drawn in its slot of the Tools panel, light and without color: 64 light and 0 colored pixels; slot at 5,630, panel 38x938
+[MEASURED] the lightest gray of the tool's icon, and of the icons above and below it, of 255: 248; 194 and 199
+[PASS] a double-click on the tool's icon opens the corners dialog on the selected object: Free Distort Corners; top-right X 400 pt; 540x249; closed True; (90,330 400,360 90,100 340,100); tool active yes
+[PASS] a double-click on the tool's icon with two objects selected shows an alert saying why nothing opened: FreeDistort+ cannot edit multiple objects at once. Select only one object.; closed with Enter: True
+[PASS] Help > About VulpesNexus Plug-ins > FreeDistort+ opens the About window, which names this version: names FreeDistort+ 0.2.1, 513x497; closed True
+[PASS] the plugin's keyboard increment is the preference Illustrator's own settings hold: 0.0028 pt
+[PASS] Right three times moves the selected corner by three increments, one undo step per key press: (90,330 400.0084,360 90,100 340,100); past 3
+[PASS] an arrow key, Undo, and the arrow key again move the same corner both times: (90,330 340.0028,330 90,100 340,100); (absent); (90,330 340.0028,330 90,100 340,100)
+[PASS] after another object is selected, an arrow key gives that object no Free Distort and leaves the first one as it was: corner -1; none yet; (90,330 340.0028,330 90,100 340,100)
+[PASS] while a drag through the bridge is open with the corner at (370, 345), the magenta outline is on the screen where the corner puts it: 100 % of 5 edges; as they were 10 %
+[PASS] while a drag through the bridge is open with the corner at (400, 360), the magenta outline is on the screen where the corner puts it: 100 % of 5 edges; as they were 5 %
+[PASS] after the release, Adobe's fill covers a place on the screen that it covers only with the corner there: 255,255,255 before, 166,54,37 after, at zoom 1
+[PASS] told of a change to 125 percent, the dialog lays every control out at that scale inside its window and keeps a typed value: 27 of 27 controls in their scaled place, 0 outside, field '12.5 pt'
+[PASS] told of a change to 150 percent, the dialog lays every control out at that scale inside its window and keeps a typed value: 27 of 27 controls in their scaled place, 0 outside, field '12.5 pt'
+[PASS] told of a change to 200 percent, the dialog lays every control out at that scale inside its window and keeps a typed value: 27 of 27 controls in their scaled place, 0 outside, field '12.5 pt'
+[PASS] told of a change to 100 percent, the dialog lays every control out at that scale inside its window and keeps a typed value: 27 of 27 controls in their scaled place, 0 outside, field '12.5 pt'
+[PASS] ...and still answers: Cancel closes it and changes nothing: (90,330 400,360 90,100 340,100); canceled
+[PASS] in a large document measured in millimeters, a shown value retyped in the dialog leaves the corner where it is: (90,330 400.123456789,330 90,100 340,100); field showed 1411,5467 mm at scale 10
+[PASS] ...and '100 mm' typed for a corner puts it at 100 mm on the ruler: (28.3464566929,330 400.123456789,330 90,100 340,100); field showed 100 mm
+[PASS] a double-click on the tool's icon with a linked file selected shows an alert saying why nothing opened: FreeDistort+ cannot edit a linked file. Free Distort leaves it unchanged.; closed with Enter: True

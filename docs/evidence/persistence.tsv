@@ -1,13 +1,13 @@
 probe	group	case	expected	observed	status
 persistence	clipboard	copy and paste carry the edited Free Distort, all sixteen numbers	src (90,330 340,330 90,100 340,100) dst (90,330 400,345 70,85 340,100)	src (90,330 340,330 90,100 340,100) dst (90,330 400,345 70,85 340,100)	PASS
-persistence	clipboard	where the pasted copy draws, against the original		original 90,330,340,100;80.8,335.4,381.739130435,85.6; pasted 2181.548616601,-1153.439393939,2431.548616601,-1383.439393939;2172.348616601,-1148.039393939,2473.287747036,-1397.839393939	MEASURED
-persistence	export	SVG export writes the distorted drawing	an SVG with a polygon or path	664 bytes	PASS
+persistence	clipboard	where the pasted copy draws, against the original		original 90,330,340,100;80.8,335.4,381.739130435,85.6; pasted 258.649216508,419.241116751,508.649216508,189.241116751;249.449216508,424.641116751,550.388346943,174.841116751	MEASURED
+persistence	export	SVG export writes the distorted drawing	an SVG with a polygon or path	650 bytes	PASS
 persistence	export	the SVG names no part of this plugin	none	none	PASS
 persistence	menu	where the command was placed		Live Vector &Distort && Transform	MEASURED
 persistence	menu	the command, invoked by its command string, selects the editor on the object, which gets its Free Distort with the first edit	active, target valid, none yet	yes, valid, none yet	PASS
 persistence	menu	Adobe's own Free Distort item still applies, and Apply Last Effect repeats it, with this command in the same submenu	counts 0, 1, 2	0, 1, 2	PASS
-persistence	cost	200 drag steps on pentagon		0.24 ms per dictionary write (all 200 steps in one call, round trip included); redrawing the result 11 ms	MEASURED
-persistence	cost	200 drag steps on grid		0.23 ms per dictionary write (all 200 steps in one call, round trip included); redrawing the result 47 ms	MEASURED
-persistence	cost	200 drag steps on areaText		0.18 ms per dictionary write (all 200 steps in one call, round trip included); redrawing the result 51 ms	MEASURED
+persistence	cost	200 drag steps on pentagon		0.27 ms per dictionary write (all 200 steps in one call, round trip included); redrawing the result 60 ms	MEASURED
+persistence	cost	200 drag steps on grid		0.10 ms per dictionary write (all 200 steps in one call, round trip included); redrawing the result 73 ms	MEASURED
+persistence	cost	200 drag steps on areaText		0.32 ms per dictionary write (all 200 steps in one call, round trip included); redrawing the result 54 ms	MEASURED
 persistence	export	a PDF saved with Illustrator editing capabilities reopens with the same Free Distort	src (90,330 340,330 90,100 340,100) dst (90,330 400,345 70,85 340,100)	src (90,330 340,330 90,100 340,100) dst (90,330 400,345 70,85 340,100)	PASS
 persistence	export	the PDF names no part of this plugin	none	none	PASS
