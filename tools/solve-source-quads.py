@@ -134,6 +134,7 @@ def solve_records(stem):
     out = [["case", "reading", "points", "E vs Adobe's commit (pt)", "drawing vs bilinear onto E (pt)", "fits"]]
     summary = {name: [0, 0] for name in READINGS}
     commits_changing_drawing = 0
+    asked_again = 0
     failed = False
     for case in cases:
         name = case["case"]
@@ -144,6 +145,9 @@ def solve_records(stem):
         adobe_e = quad([float(x) for x in case["committed destination"].split(",")])
         if case["commit changed the drawing"] != "no":
             commits_changing_drawing += 1
+        # Older records have no count.
+        if int(case.get("times asked") or 1) > 1 and case["committed source"] != case["stored source"]:
+            asked_again += 1
 
         before = points.get((case["fixture"], "S"), [])
         drawn = points.get((name, "R"), [])
@@ -177,7 +181,7 @@ def solve_records(stem):
         failed = True
     for reading, (yes, no) in summary.items():
         print(f"  {yes:3d} fit, {no:3d} miss: {reading}")
-    return failed, len(cases), summary, commits_changing_drawing
+    return failed, len(cases), summary, commits_changing_drawing, asked_again
 
 
 def main():
@@ -193,7 +197,7 @@ def main():
             print(f"{stem}: no records yet")
             failed = True
             continue
-        stem_failed, count, summary, changed = solve_records(stem)
+        stem_failed, count, summary, changed, again = solve_records(stem)
         failed = failed or stem_failed
         fit = summary[adobe_name][0]
         if stem == "source-quads":
@@ -205,6 +209,8 @@ def main():
             inverse = summary["inverse bilinear in the source quad"][1]
             result("reading", "control: the obvious readings do not fit", "the bounding box and inverse bilinear each miss cases",
                    f"bounding box misses {box}, inverse bilinear misses {inverse}", box > 0 and inverse > 0)
+            if again:
+                results.append(["source-reading", "reading", "cases in which Adobe's edit path returned without committing when first asked, and committed when asked again", "", str(again), "MEASURED"])
         else:
             result("follow", "after each of Illustrator's own operations on distorted art, the drawing is the bilinear map onto the renormalized quad",
                    f"{count} of {count}", f"{fit} of {count}", fit == count)

@@ -101,7 +101,7 @@ $keys = 'src0h', 'src0v', 'src1h', 'src1v', 'src2h', 'src2v', 'src3h', 'src3v'
 # (kind S, case column = fixture), the drawing of each case (kind R), and the
 # drawing after Adobe's commit (kind C) only for a case where it differs.
 $caseRows = New-Object Collections.Generic.List[string]
-$caseRows.Add("case`tfixture`tstored source`tstored destination`tcommitted source`tcommitted destination`tcommit changed the drawing")
+$caseRows.Add("case`tfixture`tstored source`tstored destination`tcommitted source`tcommitted destination`tcommit changed the drawing`ttimes asked")
 $pointRows = New-Object Collections.Generic.List[string]
 $pointRows.Add("case`tkind`tindex`tah`tav`tlh`tlv`trh`trv")
 $fixturesWritten = @{}
@@ -140,8 +140,18 @@ foreach ($c in $cases) {
     }
     $srcNow, $dstNow = Stored
     $before = Drawing
-    Send-AiMessage 'edit effect' '0' | Out-Null
-    $srcAdobe, $dstAdobe = Stored
+    # In the first seconds of a session, Adobe's edit path now and then returns
+    # without committing, which leaves the source as it was stored instead of
+    # as the input bounds. It is asked again then, and the count is kept. A
+    # source that was the bounds from the start looks the same; asking again
+    # about that one changes nothing.
+    $asked = 0
+    do {
+        if ($asked) { Start-Sleep -Seconds 2 }
+        Send-AiMessage 'edit effect' '0' | Out-Null
+        $asked++
+        $srcAdobe, $dstAdobe = Stored
+    } while ($srcAdobe -eq $srcNow -and $asked -lt 3)
     $after = Drawing
 
     if (-not $fixturesWritten.ContainsKey($fixture)) {
@@ -151,7 +161,7 @@ foreach ($c in $cases) {
     foreach ($p in $before[1]) { $pointRows.Add(("{0}`tR`t{1}" -f $name, $p)) }
     $changed = ($before[1] -join "`n") -ne ($after[1] -join "`n")
     if ($changed) { foreach ($p in $after[1]) { $pointRows.Add(("{0}`tC`t{1}" -f $name, $p)) } }
-    $caseRows.Add(("{0}`t{1}`t{2}`t{3}`t{4}`t{5}`t{6}" -f $name, $fixture, $srcNow, $dstNow, $srcAdobe, $dstAdobe, $(if ($changed) { 'yes' } else { 'no' })))
+    $caseRows.Add(("{0}`t{1}`t{2}`t{3}`t{4}`t{5}`t{6}`t{7}" -f $name, $fixture, $srcNow, $dstNow, $srcAdobe, $dstAdobe, $(if ($changed) { 'yes' } else { 'no' }), $asked))
     $done++
     if ($done % 20 -eq 0) { Write-Output ("{0} cases" -f $done) }
 }
