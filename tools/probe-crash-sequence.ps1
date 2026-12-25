@@ -10,6 +10,9 @@
     before it runs (FDP_STEPLOG), so a crash names the call it happened in, and
     the Windows Application log is read for Illustrator's fault offset.
 
+    With FDP_NO_CLIPBOARD set to 1, copy and paste is left out of the sequence
+    (see keep-clipboard.ps1).
+
     Needs FreeDistortPlus.aip installed. Writes docs/evidence/crash-sequence.txt
     and crash-sequence.tsv.
 #>
@@ -22,6 +25,8 @@ param([int] $Runs = 2, [string[]] $Tools = @('Adobe Select Tool', 'VulpesNexus F
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'ai.ps1')
+. (Join-Path $PSScriptRoot 'keep-clipboard.ps1')
+if ($Variant -eq 'file' -and $env:FDP_NO_CLIPBOARD) { throw 'The variant "file" takes its art through the clipboard, and FDP_NO_CLIPBOARD is set.' }
 $evidence = Get-EvidenceFolder
 $scratch = Join-Path ([IO.Path]::GetTempPath()) 'fdp-probes'
 $null = New-Item -ItemType Directory -Force -Path $scratch
@@ -47,8 +52,10 @@ function Run([string] $tool, [int] $n) {
         $step = 'document'; Initialize-AiSession | Out-Null
         $step = 'fixture'
         if ($Variant -eq 'file') {
-            Invoke-AiScript ("(function(){{ var src = app.open(new File('{0}')); src.selection = null; for (var i = 0; i < src.pageItems.length; i++) {{ src.pageItems[i].selected = true; }} app.copy(); src.close(SaveOptions.DONOTSAVECHANGES); return 'copied'; }})();" -f ($Fixture -replace '\\', '/')) | Out-Null
-            Invoke-Fdp 'FDP.clear(); app.paste(); var d = FDP.doc(); d.selection[0].name = "pent"; FDP.selectOnly("pent"); "pasted";' | Out-Null
+            Use-Clipboard {
+                Invoke-AiScript ("(function(){{ var src = app.open(new File('{0}')); src.selection = null; for (var i = 0; i < src.pageItems.length; i++) {{ src.pageItems[i].selected = true; }} app.copy(); src.close(SaveOptions.DONOTSAVECHANGES); return 'copied'; }})();" -f ($Fixture -replace '\\', '/')) | Out-Null
+                Invoke-Fdp 'FDP.clear(); app.paste(); var d = FDP.doc(); d.selection[0].name = "pent"; FDP.selectOnly("pent"); "pasted";' | Out-Null
+            } (Get-AiProcess).Id
         } else {
             Invoke-Fdp 'FDP.clear(); FDP.pentagon("pent"); FDP.selectOnly("pent");' | Out-Null
         }
@@ -57,7 +64,7 @@ function Run([string] $tool, [int] $n) {
             $step = 'tool'; if ($tool -like '*FreeDistort*') { Send-AiMessage 'editor open' | Out-Null } else { Send-AiMessage 'tool select' $tool | Out-Null }
             $step = 'drag'; Send-AiMessage 'editor drag' '1|free|-1|400,345' | Out-Null
         }
-        $step = 'copy and paste'; Invoke-Fdp 'app.copy(); app.paste(); var d = FDP.doc(); var p = d.selection[0]; p.name = "pasted"; FDP.selectOnly("pasted"); app.redraw(); "pasted";' | Out-Null
+        if (-not $env:FDP_NO_CLIPBOARD) { $step = 'copy and paste'; Use-Clipboard { Invoke-Fdp 'app.copy(); app.paste(); var d = FDP.doc(); var p = d.selection[0]; p.name = "pasted"; FDP.selectOnly("pasted"); app.redraw(); "pasted";' } (Get-AiProcess).Id }
         $step = 'save as PDF, close, reopen'
         Invoke-Fdp ("(function(){{ var d = FDP.doc(); FDP.selectOnly('pent'); var o = new PDFSaveOptions(); o.preserveEditability = true; o.viewAfterSaving = false; d.saveAs(new File('{0}'), o); d.close(SaveOptions.DONOTSAVECHANGES); var r = app.open(new File('{0}')); var p = null; for (var i = 0; i < r.pageItems.length; i++) {{ if (r.pageItems[i].name === 'pent') {{ p = r.pageItems[i]; }} }} r.selection = null; if (p) {{ p.selected = true; }} return 'reopened'; }})();" -f $pdf) | Out-Null
         if ($Variant -eq 'edited') { $step = 'read'; Send-AiMessage 'fd read' '0' | Out-Null }

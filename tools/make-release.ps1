@@ -28,6 +28,7 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $dist = Join-Path $repo 'dist'
 $years = 2026, 2027
+$mayBeLeftOut = 'persistence: copy and paste carry the edited Free Distort, all sixteen numbers', 'persistence: where the pasted copy draws, against the original'
 $byHand = 'mouse.tsv', 'manual-checks.tsv', 'manual-appearance.tsv', 'manual-snap.tsv'
 $version = ''
 
@@ -151,11 +152,24 @@ foreach ($year in $years) {
     # has to say so, too.
     $byHand | Where-Object { -not (Test-Path (Join-Path $evidence $_)) } | ForEach-Object { Write-Output ("  not made by hand in Illustrator {0}: {1}" -f $year, $_) }
     $failed = @()
+    $left = @()
     foreach ($file in Get-ChildItem (Join-Path $evidence '*.tsv')) {
         $rows = @(Import-Csv -Path $file.FullName -Delimiter "`t")
         if ($rows.Count -and ($rows[0].PSObject.Properties.Name -contains 'status')) {
             $failed += @($rows | Where-Object { @('FAIL', 'ERROR') -contains $_.status } | ForEach-Object { '{0}: {1}' -f $file.BaseName, $_.case })
+            $left += @($rows | Where-Object { $_.status -eq 'NOT RUN' } | ForEach-Object { '{0}: {1}' -f $_.probe, $_.case })
         }
+    }
+    # Only the two rows that need the clipboard may be left out, because its
+    # user may not want it touched, and the release notes have to say so.
+    $unexpected = @($left | Where-Object { $mayBeLeftOut -notcontains $_ })
+    if ($unexpected.Count -gt 0) {
+        $unexpected | Select-Object -First 10 | ForEach-Object { Write-Output ("  NOT RUN " + $_) }
+        throw ("{0} not run in Illustrator {1}." -f (Format-Count $unexpected.Count 'check was' 'checks were'), $year)
+    }
+    if ($left.Count -gt 0) {
+        if ([IO.File]::ReadAllText((Join-Path $repo 'RELEASE_NOTES.md')) -notmatch "copying and pasting a distorted object[^\r\n]*$year") { throw "Copy and paste was not checked in Illustrator $year, and RELEASE_NOTES.md does not say so." }
+        $left | ForEach-Object { Write-Output ("  not run in Illustrator {0}, as the notes say: {1}" -f $year, $_) }
     }
     if ($failed.Count -gt 0) {
         $failed | Select-Object -First 10 | ForEach-Object { Write-Output ("  FAIL " + $_) }

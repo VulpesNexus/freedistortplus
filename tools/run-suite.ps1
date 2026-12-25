@@ -19,7 +19,9 @@
 
     Needs Illustrator running with FreeDistortPlus.aip installed, and an
     unlocked computer: Windows refuses the clipboard to every program while the
-    screen is locked, so probe-persistence.ps1 cannot copy and paste. The checks a
+    screen is locked, so probe-persistence.ps1 cannot copy and paste. It keeps
+    what is on the clipboard and puts it back; with the environment variable
+    FDP_NO_CLIPBOARD set to 1 it leaves those rows out. The checks a
     person makes (record-manual-drag.ps1, record-manual-checks.ps1,
     record-free-transform.ps1) are not part of it.
 #>

@@ -272,7 +272,7 @@ def main():
         "- *design limit*: something the host does not allow; the row says what stands in for it.",
         "- *not representable by Adobe Free Distort*: no editor could store it, because the effect's own model cannot express it.",
         "- *not built*: not implemented yet.",
-        "- *untested*: implemented, but a case the row names has not been run.",
+        "- *untested*: implemented, but a case the row names was not run for this version.",
         "",
         "Everything the editor adds is an editing capability. The document only ever stores Adobe's own sixteen numbers, so the column on storage is about what the result *is*, not about anything extra being kept.",
         "",

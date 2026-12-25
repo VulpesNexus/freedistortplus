@@ -8,7 +8,8 @@
     Each trial starts a fresh Illustrator. The work: an effect applied through
     Adobe's own Effect > Distort & Transform > Free Distort item (with alerts
     off it applies at once), the document saved, closed, and reopened; every
-    art type with the effect, live text retyped; copy and paste, SVG export,
+    art type with the effect, live text retyped; copy and paste (unless
+    FDP_NO_CLIPBOARD is 1; see keep-clipboard.ps1), SVG export,
     Apply Last Effect; then Save As PDF with editing capabilities, close,
     reopen, a read of the art, and closing the PDF. Every call is logged before
     it runs, and faults are read from the Windows Application log.
@@ -32,6 +33,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'ai.ps1')
+. (Join-Path $PSScriptRoot 'keep-clipboard.ps1')
 # Before the plugin is taken out, not after.
 Assert-NoOtherAi
 $repo = Split-Path -Parent $PSScriptRoot
@@ -87,7 +89,7 @@ function Invoke-DocumentWork {
     }
     Invoke-Fdp 'FDP.clear(); FDP.pentagon("pent"); FDP.selectOnly("pent");' | Out-Null
     Apply
-    Invoke-Fdp 'app.copy(); app.paste(); var d = FDP.doc(); var p = d.selection[0]; p.name = "pasted"; FDP.selectOnly("pasted"); app.redraw(); "pasted";' | Out-Null
+    if (-not $env:FDP_NO_CLIPBOARD) { Use-Clipboard { Invoke-Fdp 'app.copy(); app.paste(); var d = FDP.doc(); var p = d.selection[0]; p.name = "pasted"; FDP.selectOnly("pasted"); app.redraw(); "pasted";' } (Get-AiProcess).Id }
     Invoke-Fdp ("(function(){{ var d = FDP.doc(); d.exportFile(new File('{0}/crash-host.svg'), ExportType.SVG, new ExportOptionsSVG()); return 'svg'; }})();" -f $tmp) | Out-Null
     Invoke-Fdp 'FDP.clear(); FDP.pentagon("first"); FDP.pentagon("second", 300, 0); FDP.selectOnly("second");' | Out-Null
     Apply

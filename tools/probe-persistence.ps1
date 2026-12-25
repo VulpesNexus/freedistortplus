@@ -5,6 +5,11 @@
     what a drag step costs.
 
 .DESCRIPTION
+    Copying and pasting needs the clipboard, which belongs to whoever uses the
+    computer. With FDP_NO_CLIPBOARD set to 1, its two rows are left out and
+    recorded as NOT RUN; otherwise what is on the clipboard is kept meanwhile
+    and put back (keep-clipboard.ps1).
+
     Needs Illustrator running with FreeDistortPlus.aip loaded. Exported
     files are written to the temp folder, never into the repository: a PDF
     carries creator metadata. Writes docs/evidence/persistence.txt and
@@ -15,6 +20,7 @@ param()
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'ai.ps1')
+. (Join-Path $PSScriptRoot 'keep-clipboard.ps1')
 $evidence = Get-EvidenceFolder
 $scratch = Join-Path ([IO.Path]::GetTempPath()) 'fdp-probes'
 $null = New-Item -ItemType Directory -Force -Path $scratch
@@ -53,11 +59,21 @@ Say "edited: $edited; drawn $drawn"
 
 # ---- copy and paste --------------------------------------------------------------------------
 
-Invoke-Fdp 'app.copy(); app.paste(); var d = FDP.doc(); var p = d.selection[0]; p.name = "pasted"; FDP.selectOnly("pasted"); app.redraw(); "pasted";' | Out-Null
-$pasted = Quads
-Check 'clipboard' 'copy and paste carry the edited Free Distort, all sixteen numbers' $edited $pasted ($pasted -eq $edited)
-$pastedDrawn = Invoke-Fdp 'FDP.bounds("pasted");'
-Record 'clipboard' 'where the pasted copy draws, against the original' ("original {0}; pasted {1}" -f $drawn, $pastedDrawn)
+$carried = 'copy and paste carry the edited Free Distort, all sixteen numbers'
+$lands = 'where the pasted copy draws, against the original'
+if ($env:FDP_NO_CLIPBOARD) {
+    foreach ($case in $carried, $lands) {
+        Add-ProbeResult -Group 'clipboard' -Case $case -Observed 'nothing was copied: the clipboard was not to be used' -Status 'NOT RUN'
+        Say "[NOT RUN] $case"
+    }
+}
+else {
+    Use-Clipboard { Invoke-Fdp 'app.copy(); app.paste(); var d = FDP.doc(); var p = d.selection[0]; p.name = "pasted"; FDP.selectOnly("pasted"); app.redraw(); "pasted";' } (Get-AiProcess).Id
+    $pasted = Quads
+    Check 'clipboard' $carried $edited $pasted ($pasted -eq $edited)
+    $pastedDrawn = Invoke-Fdp 'FDP.bounds("pasted");'
+    Record 'clipboard' $lands ("original {0}; pasted {1}" -f $drawn, $pastedDrawn)
+}
 
 # ---- SVG ----------------------------------------------------------------------------------------
 

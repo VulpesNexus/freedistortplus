@@ -87,7 +87,7 @@ Each writes its raw output under *docs/evidence/*, or under *docs/evidence/2027/
 
 *probe-poc.ps1* opens Adobe's Free Distort dialog twice. The call that opens it blocks, so a background job (*tools/dialog-driver.ps1*) finds the window and drives it with posted window messages, which do not move the real pointer or take the keyboard. The dialog does take the foreground while it is open, which matters if someone else is using the desktop.
 
-Keep the computer unlocked while *probe-persistence.ps1* runs: with the screen locked, Windows refuses the clipboard to every program, and copying and pasting fails.
+Keep the computer unlocked while *probe-persistence.ps1* runs: with the screen locked, Windows refuses the clipboard to every program, and copying and pasting fails. The probe keeps what is on the clipboard and puts it back right after the paste (*tools/keep-clipboard.ps1*, tried by *tools/test-keep-clipboard.ps1* in a virtual machine only). Set the environment variable `FDP_NO_CLIPBOARD` to 1 to leave copying and pasting out: its two rows then read *NOT RUN*, and *make-release.ps1* packs only if the release notes say that it was not checked.
 
 All of them, in order, with the solvers and the matrix at the end and a count of results per probe: `.\tools\run-detached.ps1 -Probe run-suite.ps1` (an hour or more). It covers one edition, the one of the Illustrator it drives; set `$env:AI_GENERATION = '31'` first for Illustrator 2027. The math test and the dialog harness use no Adobe SDK, so one run of them covers both editions.
 
